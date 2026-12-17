@@ -357,7 +357,7 @@ void ViewerWindow::keyPressEvent(QKeyEvent *event)
             m_surfaceWindow->exportView();
 #else
         QMessageBox::information(this, tr("3D View"),
-                                 tr("This NxV was built without the 3D view (QwtPlot3D)."));
+                                 tr("This NxV was built without the 3D view (Qt Graphs)."));
 #endif
         break;
     case Qt::Key_F1:

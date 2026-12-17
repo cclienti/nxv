@@ -5,28 +5,24 @@
 
 #include <QWidget>
 
-#include <memory>
-
 class ImageDocument;
-class ImageSurfaceFunction;
+class Q3DSurfaceWidgetItem;
 class QCheckBox;
+class QQuickWidget;
 class QSlider;
+class QSurface3DSeries;
 
-namespace Qwt3D {
-class SurfacePlot;
-}
-
-// Shows the image as a 3D surface: the level of each pixel is its height.
+// Shows the image as a 3D surface (Qt Graphs): the level of each pixel is its
+// height. Gray images use their levels, not their (false) colours.
 class SurfaceWindow : public QWidget {
     Q_OBJECT
 
 public:
     explicit SurfaceWindow(const ImageDocument *document, QWidget *parent = nullptr);
-    ~SurfaceWindow() override;
 
-    // Asks for a file and saves the current view to it (EPS or PNG).
+    // Asks for a file and saves the current view to it as an image.
     void exportView();
-    // Restores the default orientation and zoom.
+    // Restores the default camera.
     void resetView();
 
 protected:
@@ -34,10 +30,12 @@ protected:
 
 private:
     void refresh();
+    void updateDrawMode();
 
     const ImageDocument *m_document;
-    Qwt3D::SurfacePlot *m_plot;
-    std::unique_ptr<ImageSurfaceFunction> m_function;
+    QQuickWidget *m_quickWidget;
+    Q3DSurfaceWidgetItem *m_graph;
+    QSurface3DSeries *m_series;
     QCheckBox *m_meshCheckBox;
     QSlider *m_stepSlider;
     QString m_exportPath;

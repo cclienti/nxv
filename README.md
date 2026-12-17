@@ -20,13 +20,13 @@ nxv -z1.5 -w512 -h512 results/*.png
 ## Building
 
 NxV needs a C++20 compiler, CMake 3.21+, Qt 6.5+ and [Qwt](https://qwt.sourceforge.io)
-6.2+. The 3D view also needs QwtPlot3D for Qt 6; without it NxV is built
+6.2+. The 3D view also needs Qt Graphs (Qt 6.8+); without it NxV is built
 without the 3D view.
 
 On Fedora:
 
 ```sh
-sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel qwt-qt6-devel qwtplot3d-qt6-devel
+sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel qwt-qt6-devel qt6-qtgraphs-devel
 cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build
@@ -37,11 +37,10 @@ CMake options:
 
 | Option | Default | Effect |
 |---|---|---|
-| `NXV_SURFACE_VIEW` | `AUTO` | `ON` requires QwtPlot3D, `OFF` builds without the 3D view |
+| `NXV_SURFACE_VIEW` | `AUTO` | `ON` requires Qt Graphs, `OFF` builds without the 3D view |
 | `NXV_BUILD_TESTS` | `ON` | Builds the unit tests |
 | `NXV_VERSION` | from git | Forces the version string |
 | `QWT_INCLUDE_DIR`, `QWT_LIBRARY` | found automatically | Location of Qwt |
-| `QWTPLOT3D_INCLUDE_DIR`, `QWTPLOT3D_LIBRARY` | found automatically | Location of QwtPlot3D |
 
 ## Versions
 
@@ -67,7 +66,7 @@ Archives made with `git archive` keep the version in the `VERSION` file.
 | `src/ImageView.*` | Canvas of the main window: zoomed display and mouse handling |
 | `src/HistogramWindow.*`, `HistogramPlot.*`, `ColorTableWidget.*` | Histogram and colour tools |
 | `src/ProfileWindow.*` | Line profile (Qwt) |
-| `src/SurfaceWindow.*` | 3D view (QwtPlot3D) |
+| `src/SurfaceWindow.*` | 3D view (Qt Graphs) |
 | `src/FileListWindow.*` | File list |
 | `tests/` | Unit tests (Qt Test) |
 | `resources/` | Images and help page compiled in the executable |

@@ -12,7 +12,7 @@ BuildRequires:  gcc-c++
 BuildRequires:  ninja-build
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qwt-qt6-devel
-BuildRequires:  qwtplot3d-qt6-devel
+BuildRequires:  qt6-qtgraphs-devel
 
 %description
 NxV is a 2D image viewer for people who develop image processing
