@@ -1,0 +1,5 @@
+* (When PageDown at the end of file list, search in the directory the next file to show)
+* Modify Profile line on ImDisplay : Set an object which represent the profile line to read (line or curve). This object would be moved easily
+* Add FFT view of an image
+* Add ColorSpace Transformation Widget
+* Improve pixel value display in a zoomed image

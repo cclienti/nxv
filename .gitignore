@@ -1,0 +1,11 @@
+# Build outputs
+/build*/
+/tmp/
+/nxv
+*.o
+moc_*.cpp
+qrc_*.cpp
+Makefile
+CMakeLists.txt.user
+.cache/
+compile_commands.json
