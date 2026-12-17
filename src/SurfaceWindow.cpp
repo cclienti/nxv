@@ -3,6 +3,7 @@
 
 #include "SurfaceWindow.h"
 
+#include "ChannelNames.h"
 #include "ImageDocument.h"
 #include "ImageOps.h"
 
@@ -26,38 +27,13 @@
 
 namespace {
 
-struct ChannelEntry {
-    ImageOps::Channel channel;
-    const char *name;
-    const char *description;
-};
-
 // The choices of the "Height" list, in display order.
-constexpr ChannelEntry Channels[] = {
-    {ImageOps::Channel::Luma, QT_TRANSLATE_NOOP("SurfaceWindow", "Y (luma)"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "YUV luma, BT.601: 0.299 R + 0.587 G + 0.114 B")},
-    {ImageOps::Channel::ChromaU, QT_TRANSLATE_NOOP("SurfaceWindow", "U"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "YUV blue chroma (Cb - 128)")},
-    {ImageOps::Channel::ChromaV, QT_TRANSLATE_NOOP("SurfaceWindow", "V"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "YUV red chroma (Cr - 128)")},
-    {ImageOps::Channel::Red, QT_TRANSLATE_NOOP("SurfaceWindow", "R"), ""},
-    {ImageOps::Channel::Green, QT_TRANSLATE_NOOP("SurfaceWindow", "G"), ""},
-    {ImageOps::Channel::Blue, QT_TRANSLATE_NOOP("SurfaceWindow", "B"), ""},
-    {ImageOps::Channel::Mean, QT_TRANSLATE_NOOP("SurfaceWindow", "Mean RGB"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "(R + G + B) / 3")},
-    {ImageOps::Channel::Lightness, QT_TRANSLATE_NOOP("SurfaceWindow", "L* (Lab)"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "CIE Lab lightness, 0 to 100")},
-    {ImageOps::Channel::LabA, QT_TRANSLATE_NOOP("SurfaceWindow", "a* (Lab)"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "CIE Lab green (-) to red (+)")},
-    {ImageOps::Channel::LabB, QT_TRANSLATE_NOOP("SurfaceWindow", "b* (Lab)"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "CIE Lab blue (-) to yellow (+)")},
-    {ImageOps::Channel::Hue, QT_TRANSLATE_NOOP("SurfaceWindow", "H (HSV)"),
-     QT_TRANSLATE_NOOP("SurfaceWindow",
-                       "Hue in degrees; circular: the surface jumps between red 0 and red 360")},
-    {ImageOps::Channel::Saturation, QT_TRANSLATE_NOOP("SurfaceWindow", "S (HSV)"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "Saturation, 0 to 255")},
-    {ImageOps::Channel::Value, QT_TRANSLATE_NOOP("SurfaceWindow", "V (HSV)"),
-     QT_TRANSLATE_NOOP("SurfaceWindow", "Value: max(R, G, B)")},
+constexpr ImageOps::Channel HeightChannels[] = {
+    ImageOps::Channel::Luma,  ImageOps::Channel::ChromaU,   ImageOps::Channel::ChromaV,
+    ImageOps::Channel::Red,   ImageOps::Channel::Green,     ImageOps::Channel::Blue,
+    ImageOps::Channel::Mean,  ImageOps::Channel::Lightness, ImageOps::Channel::LabA,
+    ImageOps::Channel::LabB,  ImageOps::Channel::Hue,       ImageOps::Channel::Saturation,
+    ImageOps::Channel::Value,
 };
 
 // Sample positions 0, step, 2 step... and always the last pixel.
@@ -101,9 +77,9 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     m_stepSlider->setValue(4);
     m_stepSlider->setToolTip(tr("Sampling step, in pixels"));
 
-    for (const ChannelEntry &entry : Channels) {
-        m_channelBox->addItem(tr(entry.name), QVariant::fromValue(entry.channel));
-        m_channelBox->setItemData(m_channelBox->count() - 1, tr(entry.description),
+    for (ImageOps::Channel channel : HeightChannels) {
+        m_channelBox->addItem(ChannelNames::name(channel), QVariant::fromValue(channel));
+        m_channelBox->setItemData(m_channelBox->count() - 1, ChannelNames::description(channel),
                                   Qt::ToolTipRole);
     }
     m_channelBox->setToolTip(tr("Height of the surface for colour images; gray images use "

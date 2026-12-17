@@ -5,6 +5,7 @@
 
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPen>
 
 #include <algorithm>
 #include <cstdlib>
@@ -29,10 +30,22 @@ QSize HistogramPlot::sizeHint() const
     return {380, 200};
 }
 
-void HistogramPlot::setHistogram(const ImageOps::ChannelHistogram &histogram)
+void HistogramPlot::setDistribution(const ImageOps::ChannelDistribution &distribution)
 {
-    m_histogram = histogram;
-    m_maxCount = *std::max_element(m_histogram.begin(), m_histogram.end());
+    m_distribution = distribution;
+    m_maxCount = *std::max_element(m_distribution.bins.begin(), m_distribution.bins.end());
+    update();
+}
+
+void HistogramPlot::setBarColor(QColor color)
+{
+    m_barColor = color;
+    update();
+}
+
+void HistogramPlot::setThresholdsVisible(bool visible)
+{
+    m_thresholdsVisible = visible;
     update();
 }
 
@@ -59,11 +72,12 @@ void HistogramPlot::paintEvent(QPaintEvent *)
     p.drawRect(rect().adjusted(0, 0, -1, -1));
 
     // Bars.
+    const ImageOps::ChannelHistogram &bins = m_distribution.bins;
     p.setPen(m_barColor);
     for (int level = 0; level < 256; ++level) {
-        if (m_histogram[level] == 0)
+        if (bins[level] == 0)
             continue;
-        const int h = static_cast<int>(qint64(m_histogram[level]) * BarHeight / m_maxCount);
+        const int h = static_cast<int>(qint64(bins[level]) * BarHeight / m_maxCount);
         p.drawLine(xOf(level), bottom - 1, xOf(level), bottom - 1 - h);
     }
 
@@ -84,42 +98,49 @@ void HistogramPlot::paintEvent(QPaintEvent *)
     p.drawLine(xTip, xTip + QPoint(-5, -3));
     p.drawText(xTip + QPoint(5, 3), QStringLiteral("x"));
 
+    // Signed channels (U, V, a*, b*): mark the zero.
+    const auto [rangeMin, rangeMax] = m_distribution.range;
+    if (rangeMin < 0 && rangeMax > 0) {
+        const int zero = int(-rangeMin / (rangeMax - rangeMin) * 256);
+        p.setPen(QPen(Qt::gray, 1, Qt::DashLine));
+        p.drawLine(xOf(zero), bottom - 1, xOf(zero), bottom - BarHeight);
+    }
+
     // Threshold range.
-    const auto [thMin, thMax] = m_thresholds;
-    p.setPen(Qt::darkGreen);
-    p.drawLine(xOf(thMin), bottom - 1, xOf(thMin), bottom - 160);
-    p.drawText(xOf(thMin), bottom - 162, QString::number(thMin));
-    p.setPen(Qt::red);
-    p.drawLine(xOf(thMax), bottom - 1, xOf(thMax), bottom - 160);
-    p.drawText(xOf(thMax) + 3, bottom - 153, QString::number(thMax));
+    if (m_thresholdsVisible) {
+        const auto [thMin, thMax] = m_thresholds;
+        p.setPen(Qt::darkGreen);
+        p.drawLine(xOf(thMin), bottom - 1, xOf(thMin), bottom - 160);
+        p.drawText(xOf(thMin), bottom - 162, QString::number(thMin));
+        p.setPen(Qt::red);
+        p.drawLine(xOf(thMax), bottom - 1, xOf(thMax), bottom - 160);
+        p.drawText(xOf(thMax) + 3, bottom - 153, QString::number(thMax));
 
-    const QBrush hatch(Qt::cyan, Qt::Dense6Pattern);
-    const int top = bottom - BarHeight;
-    if (thMin < thMax) {
-        p.fillRect(xOf(thMin) + 1, top, thMax - thMin, BarHeight, hatch);
-    } else {
-        p.fillRect(xOf(thMin) + 1, top, 255 - thMin, BarHeight, hatch);
-        p.fillRect(Origin + 1, top, thMax, BarHeight, hatch);
+        const QBrush hatch(Qt::cyan, Qt::Dense6Pattern);
+        const int top = bottom - BarHeight;
+        if (thMin < thMax) {
+            p.fillRect(xOf(thMin) + 1, top, thMax - thMin, BarHeight, hatch);
+        } else {
+            p.fillRect(xOf(thMin) + 1, top, 255 - thMin, BarHeight, hatch);
+            p.fillRect(Origin + 1, top, thMax, BarHeight, hatch);
+        }
     }
 
-    // Statistics.
-    const auto first =
-        std::find_if(m_histogram.begin(), m_histogram.end(), [](int count) { return count > 0; });
-    if (first == m_histogram.end())
-        return;
-    const auto last =
-        std::find_if(m_histogram.rbegin(), m_histogram.rend(), [](int count) { return count > 0; });
-    qint64 pixels = 0, sum = 0;
-    for (int level = 0; level < 256; ++level) {
-        pixels += m_histogram[level];
-        sum += qint64(m_histogram[level]) * level;
-    }
+    // Statistics, in the unit of the channel. Levels are integers.
     p.setPen(Qt::black);
-    p.drawText(StatsX, bottom - 120, QStringLiteral("min=%1").arg(first - m_histogram.begin()));
-    p.drawText(StatsX, bottom - 105,
-               QStringLiteral("max=%1").arg(255 - (last - m_histogram.rbegin())));
-    p.drawText(StatsX, bottom - 90,
-               QStringLiteral("mean=%1").arg(double(sum) / double(pixels), 0, 'f', 3));
+    const bool levels = rangeMin == 0 && rangeMax == 255;
+    const auto number = [levels](double value) {
+        return levels ? QString::number(qRound(value)) : QString::number(value, 'f', 1);
+    };
+    if (!levels) {
+        p.drawText(StatsX, bottom - 140,
+                   QStringLiteral("axis %1 to %2").arg(rangeMin).arg(rangeMax));
+    }
+    if (m_distribution.count == 0)
+        return;
+    p.drawText(StatsX, bottom - 120, QStringLiteral("min=%1").arg(number(m_distribution.min)));
+    p.drawText(StatsX, bottom - 105, QStringLiteral("max=%1").arg(number(m_distribution.max)));
+    p.drawText(StatsX, bottom - 90, QStringLiteral("mean=%1").arg(m_distribution.mean, 0, 'f', 3));
 }
 
 int HistogramPlot::levelAt(int x) const
@@ -137,6 +158,8 @@ void HistogramPlot::shiftRangeTo(int maxLevel)
 
 void HistogramPlot::mousePressEvent(QMouseEvent *event)
 {
+    if (!m_thresholdsVisible)
+        return;
     const int level = levelAt(event->position().toPoint().x());
     if (event->button() == Qt::LeftButton) {
         m_draggingMax = std::abs(level - m_thresholds.max) <= std::abs(level - m_thresholds.min);
@@ -149,6 +172,8 @@ void HistogramPlot::mousePressEvent(QMouseEvent *event)
 
 void HistogramPlot::mouseMoveEvent(QMouseEvent *event)
 {
+    if (!m_thresholdsVisible)
+        return;
     const int level = levelAt(event->position().toPoint().x());
     if (event->buttons() == Qt::LeftButton)
         (m_draggingMax ? m_thresholds.max : m_thresholds.min) = level;
@@ -159,5 +184,7 @@ void HistogramPlot::mouseMoveEvent(QMouseEvent *event)
 
 void HistogramPlot::mouseReleaseEvent(QMouseEvent *)
 {
+    if (!m_thresholdsVisible)
+        return;
     emit thresholdsChanged(m_thresholds);
 }

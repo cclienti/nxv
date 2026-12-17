@@ -60,11 +60,12 @@ Archives made with `git archive` keep the version in the `VERSION` file.
 
 | Path | Content |
 |---|---|
-| `src/ImageOps.*` | Image operations (histogram, gamma, threshold...): pure functions, unit tested |
+| `src/ImageOps.*` | Image operations (histogram, gamma, threshold, colour spaces...): pure functions, unit tested |
 | `src/ImageDocument.*` | The image shared by all windows; signals its changes |
 | `src/ViewerWindow.*` | Main window: file list, keyboard commands, tool windows |
 | `src/ImageView.*` | Canvas of the main window: zoomed display and mouse handling |
 | `src/HistogramWindow.*`, `HistogramPlot.*`, `ColorTableWidget.*` | Histogram and colour tools |
+| `src/ChannelNames.*` | Names of the colour channels and spaces shown in the windows |
 | `src/ProfileWindow.*` | Line profile (Qwt) |
 | `src/SurfaceWindow.*` | 3D view (Qt Graphs) |
 | `src/FileListWindow.*` | File list |

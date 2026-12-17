@@ -237,6 +237,58 @@ private slots:
         QVERIFY(value >= min && value <= max);
     }
 
+    void colorSpaceValuesMatchChannels()
+    {
+        const QRgb color = qRgb(200, 80, 30);
+        for (auto space : {ImageOps::ColorSpace::RGB, ImageOps::ColorSpace::YUV,
+                           ImageOps::ColorSpace::Lab, ImageOps::ColorSpace::HSV}) {
+            const auto values = ImageOps::colorSpaceValues(color, space);
+            const auto channels = ImageOps::channels(space);
+            for (int k = 0; k < 3; ++k)
+                QCOMPARE(values[k], ImageOps::channelValue(color, channels[k]));
+        }
+    }
+
+    void distributionsOfLevels()
+    {
+        QImage image(4, 1, QImage::Format_RGB32);
+        image.setPixel(0, 0, qRgb(10, 0, 255));
+        image.setPixel(1, 0, qRgb(20, 0, 255));
+        image.setPixel(2, 0, qRgb(20, 0, 255));
+        image.setPixel(3, 0, qRgb(50, 0, 255));
+        const auto [red, green, blue] = ImageOps::distributions(image, ImageOps::ColorSpace::RGB);
+        QCOMPARE(red.bins[20], 2);
+        QCOMPARE(red.min, 10.0);
+        QCOMPARE(red.max, 50.0);
+        QCOMPARE(red.mean, 25.0);
+        QCOMPARE(red.count, 4);
+        QCOMPARE(green.max, 0.0);
+        QCOMPARE(blue.min, 255.0);
+
+        // Indexed images: the levels, whatever the colour space.
+        const auto levels =
+            ImageOps::distributions(indexedRow({0, 5, 5, 255}), ImageOps::ColorSpace::Lab);
+        QCOMPARE(levels[0].bins[5], 2);
+        QCOMPARE(levels[2].max, 255.0);
+        QCOMPARE(levels[1].range.max, 255.0);
+    }
+
+    void distributionsOfColorChannels()
+    {
+        QImage image(2, 1, QImage::Format_RGB32);
+        image.setPixel(0, 0, qRgb(255, 255, 255)); // L* 100, a* 0
+        image.setPixel(1, 0, qRgb(0, 0, 0));       // L* 0, a* 0
+        const auto [l, a, b] = ImageOps::distributions(image, ImageOps::ColorSpace::Lab);
+        QCOMPARE(l.range.min, 0.0);
+        QCOMPARE(l.range.max, 100.0);
+        QCOMPARE(l.bins[0], 1);
+        QCOMPARE(l.bins[255], 1); // 100 is the end of the range: last bin
+        QCOMPARE(l.mean, 50.0);
+        QCOMPARE(a.bins[128], 2); // a* = 0 is the middle bin of [-128, 128]
+        QVERIFY(std::abs(a.min) < 0.01 && std::abs(a.max) < 0.01);
+        QCOMPARE(b.count, 2);
+    }
+
     void linePixels()
     {
         QCOMPARE(ImageOps::linePixels({0, 0}, {3, 0}),

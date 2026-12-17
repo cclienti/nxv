@@ -8,13 +8,19 @@
 #include <QImage>
 #include <QWidget>
 
+#include <array>
+
 class ColorTableWidget;
 class HistogramPlot;
+class QComboBox;
 class QDial;
+class QGroupBox;
 class QLabel;
 
 // Histograms of the image and the tools that edit its levels and colour
 // table: gamma, saturation, normalisation, false colours and thresholding.
+// The histograms of colour images can show the channels of RGB, YUV, Lab or
+// HSV; thresholding works on RGB levels only.
 class HistogramWindow : public QWidget {
     Q_OBJECT
 
@@ -29,7 +35,7 @@ private:
     QWidget *createRgbGroup();
     QWidget *createTransformGroup();
     QWidget *createThresholdGroup();
-    QWidget *createHistogramGroup(const QString &title, HistogramPlot *plot);
+    QGroupBox *createHistogramGroup(HistogramPlot *plot);
 
     void onImageReplaced(ImageDocument::ColorTablePolicy policy);
     void onGammaChanged(int value);
@@ -60,6 +66,9 @@ private:
     HistogramPlot *m_redPlot;
     HistogramPlot *m_greenPlot;
     HistogramPlot *m_bluePlot;
+    std::array<QGroupBox *, 3> m_plotGroups;
+    QComboBox *m_colorSpaceBox;
+    QGroupBox *m_thresholdGroup;
 
     QDial *m_gammaDial;
     QLabel *m_gammaLabel;

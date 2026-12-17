@@ -8,10 +8,14 @@
 #include "ViewerWindow.h"
 
 #include <QApplication>
+#include <QComboBox>
+#include <QGroupBox>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
+
+using namespace Qt::StringLiterals;
 
 namespace {
 
@@ -194,6 +198,40 @@ private slots:
         emit viewer.view()->profileLineSelected({0, 0}, {3, 2});
         QTest::keyClick(viewer.view(), Qt::Key_P);
         QVERIFY(!profile->isVisible());
+    }
+
+    void channelChoice()
+    {
+        ViewerWindow viewer({colorPath(), grayPath()});
+        auto *histogram = toolWindow<HistogramWindow>();
+        auto *profile = toolWindow<ProfileWindow>();
+        auto *histogramSpaces = histogram->findChild<QComboBox *>();
+        auto *profileSpaces = profile->findChild<QComboBox *>();
+        QVERIFY(histogramSpaces && profileSpaces);
+        QGroupBox *threshold = nullptr;
+        for (auto *group : histogram->findChildren<QGroupBox *>())
+            if (group->title() == u"Histogram Threshold")
+                threshold = group;
+        QVERIFY(threshold);
+
+        QTest::keyClick(viewer.view(), Qt::Key_E);
+        QVERIFY(histogramSpaces->isEnabled());
+        histogramSpaces->setCurrentIndex(histogramSpaces->findText(u"YUV"_s));
+        QVERIFY(!threshold->isEnabled()); // thresholds are RGB levels
+        QVERIFY(histogram->findChildren<QGroupBox *>().constLast()->title() == u"V");
+        histogramSpaces->setCurrentIndex(histogramSpaces->findText(u"RGB"_s));
+        QVERIFY(threshold->isEnabled());
+
+        // Gray images show their levels: no choice, thresholds available.
+        histogramSpaces->setCurrentIndex(histogramSpaces->findText(u"HSV"_s));
+        QTest::keyClick(viewer.view(), Qt::Key_PageDown);
+        QVERIFY(!histogramSpaces->isEnabled());
+        QVERIFY(threshold->isEnabled());
+
+        QTest::keyClick(viewer.view(), Qt::Key_P);
+        emit viewer.view()->profileLineSelected({0, 0}, {3, 2});
+        profileSpaces->setCurrentIndex(profileSpaces->findText(u"CIE Lab"_s));
+        QVERIFY(profile->isVisible());
     }
 
     void falseColorsAreKeptWhenBrowsing()

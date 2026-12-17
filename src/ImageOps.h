@@ -104,4 +104,29 @@ double channelValue(QRgb color, Channel channel);
 // The range channelValue() can take for a channel (a little wider for a*, b*).
 ValueRange channelRange(Channel channel);
 
+// Colour spaces shown as three channels (histogram and profile windows).
+enum class ColorSpace { RGB, YUV, Lab, HSV };
+
+// The three channels of a colour space, e.g. Y, U, V.
+std::array<Channel, 3> channels(ColorSpace space);
+
+// The three channel values of a colour, as channelValue() would give them,
+// converting the colour only once.
+std::array<double, 3> colorSpaceValues(QRgb color, ColorSpace space);
+
+// The distribution of one channel over an image: 256 bins spanning the range
+// of the channel, and statistics of the exact values.
+struct ChannelDistribution {
+    ChannelHistogram bins{};
+    ValueRange range{0, 255};
+    double min = 0;
+    double max = 0;
+    double mean = 0;
+    qint64 count = 0;
+};
+
+// The distributions of the three channels of a colour space. Indexed images
+// give the distribution of their levels in each of the three.
+std::array<ChannelDistribution, 3> distributions(const QImage &image, ColorSpace space);
+
 } // namespace ImageOps

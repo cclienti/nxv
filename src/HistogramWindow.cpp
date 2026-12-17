@@ -3,10 +3,12 @@
 
 #include "HistogramWindow.h"
 
+#include "ChannelNames.h"
 #include "ColorTableWidget.h"
 #include "HistogramPlot.h"
 #include "ImageOps.h"
 
+#include <QComboBox>
 #include <QDial>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -72,10 +74,22 @@ HistogramWindow::HistogramWindow(ImageDocument *document, QWidget *parent)
     toolLayout->addWidget(createThresholdGroup());
     toolLayout->addStretch();
 
+    m_colorSpaceBox = new QComboBox;
+    for (ImageOps::ColorSpace space : ChannelNames::ColorSpaces)
+        m_colorSpaceBox->addItem(ChannelNames::name(space), QVariant::fromValue(space));
+    m_colorSpaceBox->setToolTip(tr("Channels shown for colour images; gray images show their "
+                                   "levels. Thresholding works on RGB only."));
+    auto *spaceLayout = new QHBoxLayout;
+    spaceLayout->addWidget(new QLabel(tr("Channels:")));
+    spaceLayout->addWidget(m_colorSpaceBox);
+    spaceLayout->addStretch();
+
     auto *histogramLayout = new QVBoxLayout;
-    histogramLayout->addWidget(createHistogramGroup(tr("Red Channel"), m_redPlot));
-    histogramLayout->addWidget(createHistogramGroup(tr("Green Channel"), m_greenPlot));
-    histogramLayout->addWidget(createHistogramGroup(tr("Blue Channel"), m_bluePlot));
+    histogramLayout->addLayout(spaceLayout);
+    m_plotGroups = {createHistogramGroup(m_redPlot), createHistogramGroup(m_greenPlot),
+                    createHistogramGroup(m_bluePlot)};
+    for (QGroupBox *group : m_plotGroups)
+        histogramLayout->addWidget(group);
 
     auto *layout = new QHBoxLayout(this);
     layout->addWidget(toolColumn);
@@ -88,6 +102,9 @@ HistogramWindow::HistogramWindow(ImageDocument *document, QWidget *parent)
                 [this, plot] { onThresholdsChanged(plot); });
     }
     connect(m_document, &ImageDocument::imageReplaced, this, &HistogramWindow::onImageReplaced);
+    connect(m_colorSpaceBox, &QComboBox::currentIndexChanged, this,
+            &HistogramWindow::updateHistograms);
+    updateHistograms();
 }
 
 QWidget *HistogramWindow::createColorTableGroup()
@@ -167,6 +184,7 @@ QWidget *HistogramWindow::createThresholdGroup()
     auto *applyButton = new QPushButton(tr("Apply"));
 
     auto *group = new QGroupBox(tr("Histogram Threshold"));
+    m_thresholdGroup = group;
     group->setToolTip(tr("Levels inside the histogram selection take the \"In\" value, the "
                          "others the \"Out\" value (KEEP leaves them unchanged)."));
     auto *layout = new QGridLayout(group);
@@ -184,9 +202,9 @@ QWidget *HistogramWindow::createThresholdGroup()
     return group;
 }
 
-QWidget *HistogramWindow::createHistogramGroup(const QString &title, HistogramPlot *plot)
+QGroupBox *HistogramWindow::createHistogramGroup(HistogramPlot *plot)
 {
-    auto *group = new QGroupBox(title);
+    auto *group = new QGroupBox;
     auto *layout = new QVBoxLayout(group);
     layout->addWidget(plot);
     return group;
@@ -340,11 +358,27 @@ void HistogramWindow::commitColorTable()
 
 void HistogramWindow::updateHistograms()
 {
-    const ImageOps::Histogram histogram = ImageOps::histogram(m_document->image());
-    m_redPlot->setHistogram(histogram.red);
-    m_greenPlot->setHistogram(histogram.green);
-    m_bluePlot->setHistogram(histogram.blue);
-    m_colorTable->setUsedEntries(histogram.red);
+    const QImage &image = m_document->image();
+    const bool indexed = ImageOps::isIndexed(image);
+    const auto space = indexed ? ImageOps::ColorSpace::RGB
+                               : m_colorSpaceBox->currentData().value<ImageOps::ColorSpace>();
+    const bool rgb = space == ImageOps::ColorSpace::RGB;
+    m_colorSpaceBox->setEnabled(!indexed);
+    m_thresholdGroup->setEnabled(rgb);
+
+    const auto distributions = ImageOps::distributions(image, space);
+    const auto channels = ImageOps::channels(space);
+    const std::array<HistogramPlot *, 3> plots = {m_redPlot, m_greenPlot, m_bluePlot};
+    const std::array<QString, 3> rgbTitles = {tr("Red Channel"), tr("Green Channel"),
+                                              tr("Blue Channel")};
+    for (int k = 0; k < 3; ++k) {
+        plots[k]->setDistribution(distributions[k]);
+        plots[k]->setBarColor(ChannelNames::plotColor(channels[k]));
+        plots[k]->setThresholdsVisible(rgb);
+        m_plotGroups[k]->setTitle(rgb ? rgbTitles[k] : ChannelNames::name(channels[k]));
+        m_plotGroups[k]->setToolTip(ChannelNames::description(channels[k]));
+    }
+    m_colorTable->setUsedEntries(indexed ? distributions[0].bins : ImageOps::ChannelHistogram{});
 }
 
 void HistogramWindow::resetDials()

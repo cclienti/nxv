@@ -4,14 +4,18 @@
 #pragma once
 
 #include <QPoint>
-#include <qwt_plot.h>
+#include <QWidget>
+
+#include <array>
 
 class ImageDocument;
+class QComboBox;
+class QwtPlot;
 class QwtPlotCurve;
 
-// Plots the R, G and B levels of the image along a segment (Ctrl + middle
-// drag in the viewer).
-class ProfileWindow : public QwtPlot {
+// Plots the channels of the image along a segment (Ctrl + middle drag in the
+// viewer): R, G and B by default, or those of YUV, Lab or HSV.
+class ProfileWindow : public QWidget {
     Q_OBJECT
 
 public:
@@ -26,9 +30,9 @@ private:
     void refresh();
 
     const ImageDocument *m_document;
-    QwtPlotCurve *m_redCurve;
-    QwtPlotCurve *m_greenCurve;
-    QwtPlotCurve *m_blueCurve;
+    QComboBox *m_colorSpaceBox;
+    QwtPlot *m_plot;
+    std::array<QwtPlotCurve *, 3> m_curves;
     QPoint m_from;
     QPoint m_to;
 };

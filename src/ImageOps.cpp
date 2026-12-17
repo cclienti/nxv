@@ -314,11 +314,18 @@ QList<QPoint> linePixels(QPoint from, QPoint to)
 
 namespace {
 
-// sRGB component in [0, 255] to linear light in [0, 1].
+// sRGB component in [0, 255] to linear light in [0, 1] (precomputed).
 double linearized(int component)
 {
-    const double c = component / 255.0;
-    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    static const std::array<double, 256> table = [] {
+        std::array<double, 256> t;
+        for (int i = 0; i < 256; ++i) {
+            const double c = i / 255.0;
+            t[i] = c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+        }
+        return t;
+    }();
+    return table[component];
 }
 
 struct Lab {
@@ -416,6 +423,87 @@ ValueRange channelRange(Channel channel)
     default:
         return {0, 255};
     }
+}
+
+std::array<Channel, 3> channels(ColorSpace space)
+{
+    switch (space) {
+    case ColorSpace::YUV:
+        return {Channel::Luma, Channel::ChromaU, Channel::ChromaV};
+    case ColorSpace::Lab:
+        return {Channel::Lightness, Channel::LabA, Channel::LabB};
+    case ColorSpace::HSV:
+        return {Channel::Hue, Channel::Saturation, Channel::Value};
+    case ColorSpace::RGB:
+        break;
+    }
+    return {Channel::Red, Channel::Green, Channel::Blue};
+}
+
+std::array<double, 3> colorSpaceValues(QRgb color, ColorSpace space)
+{
+    if (space == ColorSpace::Lab) {
+        const Lab lab = toLab(color);
+        return {std::clamp(lab.l, 0.0, 100.0), lab.a, lab.b};
+    }
+    const auto [c0, c1, c2] = channels(space);
+    return {channelValue(color, c0), channelValue(color, c1), channelValue(color, c2)};
+}
+
+std::array<ChannelDistribution, 3> distributions(const QImage &image, ColorSpace space)
+{
+    std::array<ChannelDistribution, 3> result;
+    const qint64 count = qint64(image.width()) * image.height();
+    if (count == 0)
+        return result;
+
+    // Integer levels: the bins are the levels, and give the exact statistics.
+    if (isIndexed(image) || space == ColorSpace::RGB) {
+        const Histogram h = histogram(image);
+        const std::array<const ChannelHistogram *, 3> levels = {&h.red, &h.green, &h.blue};
+        for (int k = 0; k < 3; ++k) {
+            ChannelDistribution &d = result[k];
+            d.bins = *levels[k];
+            d.count = count;
+            const auto used = [](int n) { return n > 0; };
+            d.min = std::find_if(d.bins.begin(), d.bins.end(), used) - d.bins.begin();
+            d.max = 255 - (std::find_if(d.bins.rbegin(), d.bins.rend(), used) - d.bins.rbegin());
+            qint64 sum = 0;
+            for (int level = 0; level < 256; ++level)
+                sum += qint64(d.bins[level]) * level;
+            d.mean = double(sum) / double(count);
+        }
+        return result;
+    }
+
+    const std::array<Channel, 3> spaceChannels = channels(space);
+    std::array<double, 3> sums{};
+    for (int k = 0; k < 3; ++k) {
+        result[k].range = channelRange(spaceChannels[k]);
+        result[k].count = count;
+        result[k].min = result[k].range.max;
+        result[k].max = result[k].range.min;
+    }
+    for (int y = 0; y < image.height(); ++y) {
+        const auto *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            const std::array<double, 3> values = colorSpaceValues(line[x], space);
+            for (int k = 0; k < 3; ++k) {
+                ChannelDistribution &d = result[k];
+                const double v = values[k];
+                // Bins centred on whole steps, so that neutral colours (0 for
+                // U, V, a*, b*) fall in one bin despite rounding errors.
+                const double position = (v - d.range.min) / (d.range.max - d.range.min) * 256;
+                ++d.bins[std::clamp(int(std::floor(position + 0.5)), 0, 255)];
+                d.min = std::min(d.min, v);
+                d.max = std::max(d.max, v);
+                sums[k] += v;
+            }
+        }
+    }
+    for (int k = 0; k < 3; ++k)
+        result[k].mean = sums[k] / double(count);
+    return result;
 }
 
 } // namespace ImageOps

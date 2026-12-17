@@ -7,17 +7,22 @@
 
 #include <QWidget>
 
-// Draws the histogram of one channel with a [min, max] threshold range.
+// Draws the histogram of one channel (256 bins over the channel range) with a
+// [min, max] threshold range on the bins.
 //
 // Left-drag moves the threshold bound under the mouse; right-drag moves the
-// whole range.
+// whole range. The thresholds can be hidden, e.g. for channels the threshold
+// tool does not work on.
 class HistogramPlot : public QWidget {
     Q_OBJECT
 
 public:
     explicit HistogramPlot(QColor barColor, QWidget *parent = nullptr);
 
-    void setHistogram(const ImageOps::ChannelHistogram &histogram);
+    void setDistribution(const ImageOps::ChannelDistribution &distribution);
+    void setBarColor(QColor color);
+
+    void setThresholdsVisible(bool visible);
 
     ImageOps::LevelRange thresholds() const { return m_thresholds; }
     void setThresholdMin(int level);
@@ -41,8 +46,9 @@ private:
     void shiftRangeTo(int maxLevel);
 
     QColor m_barColor;
-    ImageOps::ChannelHistogram m_histogram{};
+    ImageOps::ChannelDistribution m_distribution;
     int m_maxCount = 0;
     ImageOps::LevelRange m_thresholds;
     bool m_draggingMax = true;
+    bool m_thresholdsVisible = true;
 };

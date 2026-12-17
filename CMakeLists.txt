@@ -98,6 +98,7 @@ target_link_libraries(nxv_core PUBLIC Qt6::Gui PRIVATE nxv_settings)
 add_library(nxv_gui STATIC
     src/ColorTableWidget.cpp src/ColorTableWidget.h
     src/FileListWindow.cpp src/FileListWindow.h
+    src/ChannelNames.cpp src/ChannelNames.h
     src/HistogramPlot.cpp src/HistogramPlot.h
     src/HistogramWindow.cpp src/HistogramWindow.h
     src/ImageView.cpp src/ImageView.h
