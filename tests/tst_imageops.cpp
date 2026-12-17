@@ -5,6 +5,8 @@
 
 #include <QTest>
 
+#include <cmath>
+
 namespace {
 
 // A width x 1 indexed image with the given levels.
@@ -171,6 +173,68 @@ private slots:
         const QImage rgbT = ImageOps::transposed(rgb);
         QCOMPARE(rgbT.size(), QSize(1, 2));
         QCOMPARE(rgbT.pixel(0, 1), qRgb(2, 2, 2));
+    }
+
+    void channelValues_data()
+    {
+        QTest::addColumn<QRgb>("color");
+        QTest::addColumn<ImageOps::Channel>("channel");
+        QTest::addColumn<double>("expected");
+
+        using C = ImageOps::Channel;
+        const QRgb red = qRgb(255, 0, 0), green = qRgb(0, 255, 0), blue = qRgb(0, 0, 255);
+        const QRgb white = qRgb(255, 255, 255), black = qRgb(0, 0, 0);
+        const QRgb gray = qRgb(128, 128, 128);
+
+        QTest::newRow("mean") << qRgb(30, 60, 90) << C::Mean << 60.0;
+        QTest::newRow("red") << qRgb(30, 60, 90) << C::Red << 30.0;
+        QTest::newRow("green") << qRgb(30, 60, 90) << C::Green << 60.0;
+        QTest::newRow("blue") << qRgb(30, 60, 90) << C::Blue << 90.0;
+
+        QTest::newRow("Y white") << white << C::Luma << 255.0;
+        QTest::newRow("Y green") << green << C::Luma << 149.685;
+        QTest::newRow("U white") << white << C::ChromaU << 0.0;
+        QTest::newRow("U blue") << blue << C::ChromaU << 127.5;
+        QTest::newRow("V white") << white << C::ChromaV << 0.0;
+        QTest::newRow("V red") << red << C::ChromaV << 127.5;
+
+        // Reference CIE Lab values of the sRGB colours (D65).
+        QTest::newRow("L white") << white << C::Lightness << 100.0;
+        QTest::newRow("a white") << white << C::LabA << 0.0;
+        QTest::newRow("b white") << white << C::LabB << 0.0;
+        QTest::newRow("L black") << black << C::Lightness << 0.0;
+        QTest::newRow("L gray") << gray << C::Lightness << 53.585;
+        QTest::newRow("a gray") << gray << C::LabA << 0.0;
+        QTest::newRow("L red") << red << C::Lightness << 53.241;
+        QTest::newRow("a red") << red << C::LabA << 80.092;
+        QTest::newRow("b red") << red << C::LabB << 67.203;
+        QTest::newRow("a green") << green << C::LabA << -86.183;
+        QTest::newRow("b green") << green << C::LabB << 83.179;
+        QTest::newRow("L blue") << blue << C::Lightness << 32.297;
+        QTest::newRow("b blue") << blue << C::LabB << -107.860;
+
+        QTest::newRow("H red") << red << C::Hue << 0.0;
+        QTest::newRow("H yellow") << qRgb(255, 255, 0) << C::Hue << 60.0;
+        QTest::newRow("H green") << green << C::Hue << 120.0;
+        QTest::newRow("H blue") << blue << C::Hue << 240.0;
+        QTest::newRow("H magenta") << qRgb(255, 0, 255) << C::Hue << 300.0;
+        QTest::newRow("H gray") << gray << C::Hue << 0.0;
+        QTest::newRow("S gray") << gray << C::Saturation << 0.0;
+        QTest::newRow("S") << qRgb(100, 50, 50) << C::Saturation << 127.5;
+        QTest::newRow("V") << qRgb(10, 200, 30) << C::Value << 200.0;
+    }
+
+    void channelValues()
+    {
+        QFETCH(QRgb, color);
+        QFETCH(ImageOps::Channel, channel);
+        QFETCH(double, expected);
+        const double value = ImageOps::channelValue(color, channel);
+        QVERIFY2(std::abs(value - expected) < 0.01,
+                 qPrintable(QStringLiteral("%1 instead of %2").arg(value).arg(expected)));
+
+        const auto [min, max] = ImageOps::channelRange(channel);
+        QVERIFY(value >= min && value <= max);
     }
 
     void linePixels()

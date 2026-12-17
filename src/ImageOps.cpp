@@ -312,4 +312,110 @@ QList<QPoint> linePixels(QPoint from, QPoint to)
     return pixels;
 }
 
+namespace {
+
+// sRGB component in [0, 255] to linear light in [0, 1].
+double linearized(int component)
+{
+    const double c = component / 255.0;
+    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+}
+
+struct Lab {
+    double l, a, b;
+};
+
+// sRGB -> CIE XYZ (D65) -> CIE Lab, relative to the D65 white point.
+Lab toLab(QRgb color)
+{
+    const double r = linearized(qRed(color));
+    const double g = linearized(qGreen(color));
+    const double b = linearized(qBlue(color));
+    const double x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047;
+    const double y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
+    const double z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883;
+
+    const auto f = [](double t) {
+        constexpr double epsilon = 216.0 / 24389.0;
+        constexpr double kappa = 24389.0 / 27.0;
+        return t > epsilon ? std::cbrt(t) : (kappa * t + 16.0) / 116.0;
+    };
+    const double fx = f(x), fy = f(y), fz = f(z);
+    return {116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)};
+}
+
+double hue(QRgb color)
+{
+    const int r = qRed(color), g = qGreen(color), b = qBlue(color);
+    const int max = std::max({r, g, b});
+    const double delta = max - std::min({r, g, b});
+    if (delta == 0)
+        return 0;
+    double h;
+    if (max == r)
+        h = (g - b) / delta;
+    else if (max == g)
+        h = 2 + (b - r) / delta;
+    else
+        h = 4 + (r - g) / delta;
+    h *= 60;
+    return h < 0 ? h + 360 : h;
+}
+
+} // namespace
+
+double channelValue(QRgb color, Channel channel)
+{
+    const double r = qRed(color), g = qGreen(color), b = qBlue(color);
+    switch (channel) {
+    case Channel::Mean:
+        return (r + g + b) / 3;
+    case Channel::Red:
+        return r;
+    case Channel::Green:
+        return g;
+    case Channel::Blue:
+        return b;
+    case Channel::Luma:
+        return 0.299 * r + 0.587 * g + 0.114 * b;
+    case Channel::ChromaU:
+        return -0.168736 * r - 0.331264 * g + 0.5 * b;
+    case Channel::ChromaV:
+        return 0.5 * r - 0.418688 * g - 0.081312 * b;
+    case Channel::Lightness: // clamped: white gives 100.0000x with rounded matrices
+        return std::clamp(toLab(color).l, 0.0, 100.0);
+    case Channel::LabA:
+        return toLab(color).a;
+    case Channel::LabB:
+        return toLab(color).b;
+    case Channel::Hue:
+        return hue(color);
+    case Channel::Saturation: {
+        const double max = std::max({r, g, b});
+        return max == 0 ? 0 : 255 * (max - std::min({r, g, b})) / max;
+    }
+    case Channel::Value:
+        return std::max({r, g, b});
+    }
+    return 0;
+}
+
+ValueRange channelRange(Channel channel)
+{
+    switch (channel) {
+    case Channel::ChromaU:
+    case Channel::ChromaV:
+        return {-128, 128};
+    case Channel::Lightness:
+        return {0, 100};
+    case Channel::LabA:
+    case Channel::LabB:
+        return {-128, 128};
+    case Channel::Hue:
+        return {0, 360};
+    default:
+        return {0, 255};
+    }
+}
+
 } // namespace ImageOps

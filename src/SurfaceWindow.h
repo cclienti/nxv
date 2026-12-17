@@ -8,12 +8,14 @@
 class ImageDocument;
 class Q3DSurfaceWidgetItem;
 class QCheckBox;
+class QComboBox;
 class QQuickWidget;
 class QSlider;
 class QSurface3DSeries;
 
 // Shows the image as a 3D surface (Qt Graphs): the level of each pixel is its
-// height. Gray images use their levels, not their (false) colours.
+// height. Gray images use their levels, not their (false) colours; for
+// colour images, the user chooses the channel (luma, R, L*, hue...).
 class SurfaceWindow : public QWidget {
     Q_OBJECT
 
@@ -36,6 +38,7 @@ private:
     QQuickWidget *m_quickWidget;
     Q3DSurfaceWidgetItem *m_graph;
     QSurface3DSeries *m_series;
+    QComboBox *m_channelBox;
     QCheckBox *m_meshCheckBox;
     QSlider *m_stepSlider;
     QString m_exportPath;

@@ -76,4 +76,32 @@ QImage flippedLeftRight(const QImage &image);
 // for mostly horizontal segments and from top to bottom otherwise.
 QList<QPoint> linePixels(QPoint from, QPoint to);
 
+// Colour components a colour can be reduced to (e.g. for the 3D view height).
+enum class Channel {
+    Mean, // (R + G + B) / 3
+    Red,
+    Green,
+    Blue,
+    Luma,       // Y of YUV, ITU-R BT.601 as in JPEG: 0.299 R + 0.587 G + 0.114 B
+    ChromaU,    // U (Cb - 128) of the same YUV, in [-127.5, 127.5]
+    ChromaV,    // V (Cr - 128)
+    Lightness,  // L* of CIE Lab (sRGB, D65 white), in [0, 100]
+    LabA,       // a* (green - red), about [-86, 98] for sRGB colours
+    LabB,       // b* (blue - yellow), about [-108, 95]
+    Hue,        // HSV hue in degrees [0, 360); 0 for grays
+    Saturation, // HSV saturation in [0, 255]
+    Value,      // HSV value (max of R, G, B)
+};
+
+struct ValueRange {
+    double min;
+    double max;
+};
+
+// The value of a channel for a colour, in the channel's natural unit.
+double channelValue(QRgb color, Channel channel);
+
+// The range channelValue() can take for a channel (a little wider for a*, b*).
+ValueRange channelRange(Channel channel);
+
 } // namespace ImageOps

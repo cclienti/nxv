@@ -7,10 +7,12 @@
 #include "ImageOps.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QImageWriter>
+#include <QLabel>
 #include <QLinearGradient>
 #include <QMessageBox>
 #include <QQuickWidget>
@@ -24,15 +26,39 @@
 
 namespace {
 
-// The level of a pixel: its index for gray (indexed) images, so that false
-// colours do not change the surface, and the mean of R, G and B otherwise.
-float level(const QImage &image, int x, int y)
-{
-    if (ImageOps::isIndexed(image))
-        return float(image.pixelIndex(x, y));
-    const QRgb rgb = image.pixel(x, y);
-    return (qRed(rgb) + qGreen(rgb) + qBlue(rgb)) / 3.0f;
-}
+struct ChannelEntry {
+    ImageOps::Channel channel;
+    const char *name;
+    const char *description;
+};
+
+// The choices of the "Height" list, in display order.
+constexpr ChannelEntry Channels[] = {
+    {ImageOps::Channel::Luma, QT_TRANSLATE_NOOP("SurfaceWindow", "Y (luma)"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "YUV luma, BT.601: 0.299 R + 0.587 G + 0.114 B")},
+    {ImageOps::Channel::ChromaU, QT_TRANSLATE_NOOP("SurfaceWindow", "U"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "YUV blue chroma (Cb - 128)")},
+    {ImageOps::Channel::ChromaV, QT_TRANSLATE_NOOP("SurfaceWindow", "V"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "YUV red chroma (Cr - 128)")},
+    {ImageOps::Channel::Red, QT_TRANSLATE_NOOP("SurfaceWindow", "R"), ""},
+    {ImageOps::Channel::Green, QT_TRANSLATE_NOOP("SurfaceWindow", "G"), ""},
+    {ImageOps::Channel::Blue, QT_TRANSLATE_NOOP("SurfaceWindow", "B"), ""},
+    {ImageOps::Channel::Mean, QT_TRANSLATE_NOOP("SurfaceWindow", "Mean RGB"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "(R + G + B) / 3")},
+    {ImageOps::Channel::Lightness, QT_TRANSLATE_NOOP("SurfaceWindow", "L* (Lab)"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "CIE Lab lightness, 0 to 100")},
+    {ImageOps::Channel::LabA, QT_TRANSLATE_NOOP("SurfaceWindow", "a* (Lab)"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "CIE Lab green (-) to red (+)")},
+    {ImageOps::Channel::LabB, QT_TRANSLATE_NOOP("SurfaceWindow", "b* (Lab)"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "CIE Lab blue (-) to yellow (+)")},
+    {ImageOps::Channel::Hue, QT_TRANSLATE_NOOP("SurfaceWindow", "H (HSV)"),
+     QT_TRANSLATE_NOOP("SurfaceWindow",
+                       "Hue in degrees; circular: the surface jumps between red 0 and red 360")},
+    {ImageOps::Channel::Saturation, QT_TRANSLATE_NOOP("SurfaceWindow", "S (HSV)"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "Saturation, 0 to 255")},
+    {ImageOps::Channel::Value, QT_TRANSLATE_NOOP("SurfaceWindow", "V (HSV)"),
+     QT_TRANSLATE_NOOP("SurfaceWindow", "Value: max(R, G, B)")},
+};
 
 // Sample positions 0, step, 2 step... and always the last pixel.
 QList<int> samples(int size, int step)
@@ -64,6 +90,7 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     , m_quickWidget(new QQuickWidget)
     , m_graph(new Q3DSurfaceWidgetItem(this))
     , m_series(new QSurface3DSeries)
+    , m_channelBox(new QComboBox)
     , m_meshCheckBox(new QCheckBox(tr("Mesh")))
     , m_stepSlider(new QSlider(Qt::Vertical))
 {
@@ -74,7 +101,17 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     m_stepSlider->setValue(4);
     m_stepSlider->setToolTip(tr("Sampling step, in pixels"));
 
+    for (const ChannelEntry &entry : Channels) {
+        m_channelBox->addItem(tr(entry.name), QVariant::fromValue(entry.channel));
+        m_channelBox->setItemData(m_channelBox->count() - 1, tr(entry.description),
+                                  Qt::ToolTipRole);
+    }
+    m_channelBox->setToolTip(tr("Height of the surface for colour images; gray images use "
+                                "their levels"));
+
     auto *controls = new QVBoxLayout;
+    controls->addWidget(new QLabel(tr("Height:")));
+    controls->addWidget(m_channelBox);
     controls->addWidget(m_meshCheckBox);
     controls->addWidget(m_stepSlider, 1, Qt::AlignHCenter);
     auto *layout = new QHBoxLayout(this);
@@ -89,11 +126,10 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     m_graph->setPanEnabled(true);
     m_graph->setPanButton(Qt::RightButton);
 
-    // x and y are the image axes; the height is the level.
+    // x and y are the image axes; the height is a level or a colour channel.
     m_graph->setAxisX(createAxis(QStringLiteral("x")));
     m_graph->setAxisY(createAxis(tr("level")));
     m_graph->setAxisZ(createAxis(QStringLiteral("y")));
-    m_graph->axisY()->setRange(0, 255);
     m_graph->axisZ()->setReversed(true); // image rows go down
 
     QLinearGradient gradient;
@@ -107,6 +143,7 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     resetView();
 
     connect(m_stepSlider, &QSlider::valueChanged, this, &SurfaceWindow::refresh);
+    connect(m_channelBox, &QComboBox::currentIndexChanged, this, &SurfaceWindow::refresh);
     connect(m_meshCheckBox, &QCheckBox::toggled, this, &SurfaceWindow::updateDrawMode);
     connect(m_document, &ImageDocument::imageChanged, this, [this] {
         if (isVisible())
@@ -163,6 +200,15 @@ void SurfaceWindow::refresh()
         return;
     }
 
+    // Gray images: their levels, not their (false) colours.
+    const bool indexed = ImageOps::isIndexed(image);
+    const auto channel = m_channelBox->currentData().value<ImageOps::Channel>();
+    m_channelBox->setEnabled(!indexed);
+    const auto height = [&](int x, int y) {
+        return float(indexed ? image.pixelIndex(x, y)
+                             : ImageOps::channelValue(image.pixel(x, y), channel));
+    };
+
     const int step = m_stepSlider->value();
     const QList<int> columns = samples(image.width(), step);
     QSurfaceDataArray rows;
@@ -170,10 +216,15 @@ void SurfaceWindow::refresh()
         QSurfaceDataRow row;
         row.reserve(columns.size());
         for (int x : columns)
-            row.append(QSurfaceDataItem(float(x), level(image, x, y), float(y)));
+            row.append(QSurfaceDataItem(float(x), height(x, y), float(y)));
         rows.append(std::move(row));
     }
     m_series->dataProxy()->resetArray(std::move(rows));
+
+    const auto [min, max] =
+        indexed ? ImageOps::ValueRange{0, 255} : ImageOps::channelRange(channel);
+    m_graph->axisY()->setRange(float(min), float(max));
+    m_graph->axisY()->setTitle(indexed ? tr("level") : m_channelBox->currentText());
 
     m_graph->axisX()->setRange(0, float(image.width() - 1));
     m_graph->axisZ()->setRange(0, float(image.height() - 1));
