@@ -21,7 +21,7 @@ class QTextBrowser;
 class SurfaceWindow;
 
 // The main window: shows the current image of a file list and dispatches the
-// keyboard commands (see resources/help.html). The tool windows are separate
+// keyboard commands (see resources/help.md). The tool windows are separate
 // top-level windows toggled from here.
 class ViewerWindow : public QScrollArea {
     Q_OBJECT

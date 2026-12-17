@@ -10,7 +10,7 @@ It gives the tools needed to check their results:
 - automatic reload of the image when its file changes.
 
 Everything is driven from the keyboard: press **F1** in NxV for the list of
-commands, or see [resources/help.html](resources/help.html).
+commands, or see [resources/help.md](resources/help.md).
 
 ```
 nxv [options] [files...]

@@ -58,11 +58,11 @@ std::unique_ptr<QTextBrowser> createHelpWindow()
     help->setWindowTitle(QObject::tr("NxV - Help"));
     help->setOpenExternalLinks(true);
     help->resize(800, 600);
-    QFile file(QStringLiteral(":/help/help.html"));
+    QFile file(QStringLiteral(":/help/help.md"));
     if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QString html = QString::fromUtf8(file.readAll());
-        html.replace(QStringLiteral("@NXV_VERSION@"), QStringLiteral(NXV_VERSION));
-        help->setHtml(html);
+        QString markdown = QString::fromUtf8(file.readAll());
+        markdown.replace(QStringLiteral("@NXV_VERSION@"), QStringLiteral(NXV_VERSION));
+        help->setMarkdown(markdown);
     }
     return help;
 }

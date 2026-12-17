@@ -106,7 +106,7 @@ add_library(nxv_gui STATIC
     src/ViewerWindow.cpp src/ViewerWindow.h)
 qt_add_resources(nxv_gui nxv_images PREFIX /images BASE resources FILES resources/start.png)
 qt_add_resources(nxv_gui nxv_icons PREFIX /icons BASE resources FILES resources/icon.png)
-qt_add_resources(nxv_gui nxv_help PREFIX /help BASE resources FILES resources/help.html)
+qt_add_resources(nxv_gui nxv_help PREFIX /help BASE resources FILES resources/help.md)
 target_link_libraries(nxv_gui PUBLIC nxv_core Qt6::Widgets Qwt::Qwt
     PRIVATE nxv_settings nxv_version_header)
 
