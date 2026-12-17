@@ -1,235 +1,122 @@
-#include <algorithm>
-#undef Min_
-#undef Max_
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2006-2026 Christophe Clienti
 
-#include <iostream>
+#include "ImageView.h"
+#include "ViewerWindow.h"
+
 #include <QApplication>
-#include <QCoreApplication>
-#include <QScrollArea>
-#include <QDesktopWidget>
-#include <QTextEdit>
 #include <QFile>
-#include <QImage>
+#include <QFileInfo>
 #include <QTextStream>
-#include <QStringList>
-#include <QString>
-#include <QDir>
-#include "ImDisplayWidget.h"
-#include "HistoWidget.h"
-#include "ProfileLineWidget.h"
-#include "ViewImageSurface3D.h"
-#include "FileListWidget.h"
-#include "version.h"
 
+#include <optional>
+#include <variant>
 
-/*Option must be specified like this : nxv +p10 -lNoResize ... */
-void parseOptionAndImage(int argc, char *argv[], 
-			 QStringList *cmdoption,
-			 QStringList *imagelist) {
-  QFile f;
-  QString str;
-  char *plast;
+using namespace Qt::StringLiterals;
 
-  for(int i=1 ; i<argc ; i++) {
-    if((*argv[i]=='-')||(*argv[i]=='+')) {
-      cmdoption->append(QString(argv[i]));
-    }else {
-      str="";
-      if((*argv[i])=='"') {
-	do {
-	  str+=QString(argv[i]);
-	  plast = argv[i]+strlen(argv[i])-1;
-	  i++;
-	}while((*plast)!='"');	
-      }else {
-	str = QString(argv[i]);
-      }
-      f.setFileName(str);
-      if(f.exists()) imagelist->append(str);
+namespace {
+
+struct Options {
+    double zoom = 1.0;
+    std::optional<int> width;  // initial window width, in image pixels
+    std::optional<int> height; // initial window height, in image pixels
+    bool deleteFilesOnExit = false;
+    QStringList files;
+};
+
+const char Usage[] = R"(Usage: nxv [options] [files...]
+
+Options:
+  -z<f>, --zoom=<f>       set the zoom factor to f
+  -w<n>, --width=<n>      set the window width to n image pixels
+  -h<n>, --height=<n>     set the window height to n image pixels
+  -RM, --delete-on-exit   DELETE the files given on the command line on exit
+  -v, --version           print the version and exit
+  --help                  print this help and exit
+
+Example: nxv -z1.5 -w512 -h512 /data/results/*.png
+Press F1 in NxV for the keyboard and mouse commands.
+)";
+
+// The value of "-x<value>" or "--long=<value>" options, if `arg` is one.
+std::optional<QString> optionValue(const QString &arg, QLatin1StringView shortName,
+                                   QLatin1StringView longName)
+{
+    if (arg.startsWith(longName + u'='))
+        return arg.mid(longName.size() + 1);
+    if (arg.startsWith(shortName) && arg.size() > shortName.size())
+        return arg.mid(shortName.size());
+    return std::nullopt;
+}
+
+// Parses the arguments, or returns the exit code when NxV must not start.
+std::variant<Options, int> parseCommandLine(const QStringList &arguments)
+{
+    QTextStream out(stdout);
+    QTextStream err(stderr);
+    Options options;
+    bool ok = true;
+
+    for (const QString &arg : arguments) {
+        if (arg == u"--help") {
+            out << Usage;
+            return 0;
+        }
+        if (arg == u"-v" || arg == u"--version") {
+            out << "NxV version " << NXV_VERSION << Qt::endl;
+            return 0;
+        }
+        if (arg == u"-RM" || arg == u"--delete-on-exit") {
+            options.deleteFilesOnExit = true;
+        } else if (const auto zoom = optionValue(arg, "-z"_L1, "--zoom"_L1)) {
+            options.zoom = zoom->toDouble(&ok);
+        } else if (const auto width = optionValue(arg, "-w"_L1, "--width"_L1)) {
+            options.width = width->toInt(&ok);
+        } else if (const auto height = optionValue(arg, "-h"_L1, "--height"_L1)) {
+            options.height = height->toInt(&ok);
+        } else if (arg.startsWith(u'-')) {
+            ok = false;
+        } else if (QFileInfo::exists(arg)) {
+            options.files << arg;
+        } else {
+            err << "nxv: " << arg << ": no such file" << Qt::endl;
+        }
+
+        if (!ok) {
+            err << "nxv: invalid option " << arg << "\n\n" << Usage;
+            return 1;
+        }
     }
-  }
-
-
+    return options;
 }
 
-/* Erase File in the list */
-void eraseCmdLineOpenFile(QStringList *flist) {
-  for (int i = 0; i < flist->size(); ++i) {
-    QFile f(flist->at(i));
-    f.remove();
-  }
-}
+} // namespace
 
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    QApplication::setApplicationName(QStringLiteral("nxv"));
+    QApplication::setApplicationDisplayName(QStringLiteral("NxV"));
+    QApplication::setApplicationVersion(QStringLiteral(NXV_VERSION));
 
-int getIntegerOption(int sizePatternToRemove,QString opt) {
-  opt.remove(0,sizePatternToRemove);
-  return opt.toInt();
-}
+    const auto parsed = parseCommandLine(QApplication::arguments().mid(1));
+    if (const int *exitCode = std::get_if<int>(&parsed))
+        return *exitCode;
+    const Options &options = std::get<Options>(parsed);
 
-float getFloatOption(int sizePatternToRemove,QString opt) {
-  opt.remove(0,sizePatternToRemove);
-  return opt.toFloat();
-}
+    ViewerWindow viewer(options.files);
+    viewer.view()->setZoom(options.zoom);
+    QSize shown = viewer.image().size();
+    shown.setWidth(options.width.value_or(shown.width()));
+    shown.setHeight(options.height.value_or(shown.height()));
+    viewer.resizeToCanvas((QSizeF(shown) * viewer.view()->zoom()).toSize());
+    viewer.show();
 
-void parseWidthHeight(QStringList *option,int *width,int *height) {
-  QStringList opt;
+    const int status = QApplication::exec();
 
-  opt=option->filter("-w");
-  if(opt.size()>0) {
-    *width=getIntegerOption(2,opt.at(0));
-  }
-
-  opt=option->filter("-h");
-  if(opt.size()>0) {
-    *height=getIntegerOption(2,opt.at(0));
-  }
-
-}
-
-float parseZoom(QStringList *option) {
-  QStringList opt;
-  opt=option->filter("-z");
-  if(opt.size()>0) {
-    float x = getFloatOption(2,opt.at(0));
-    return x < 0.12 ? 0.12 : x;
-  }
-  return 1;
-}
-
-void parseVersion(QStringList *option) {
-  int major = NXV_MAJOR_VERSION;
-  int minor = NXV_MINOR_VERSION;
-  
-  for(int i=0 ; i<option->count(); i++) {
-    QString str = option->at(i);
-    if(str.contains("-v")) 
-       std::cout<<"NxV Version : "<<major<<"."<<minor<<std::endl;
-  }
-}
-
-
-int main( int argc, char **argv ) {
-  QApplication a( argc, argv );
-  QScrollArea *sa;
-  HistoWidget *hw;
-  QTextEdit *te;
-  ProfileLineWidget *pl;
-  ImDisplayWidget *pw;
-  ViewImageSurface3D *vs3d;
-  FileListWidget *flw;
-  QDesktopWidget *desktop = QApplication::desktop();
-
-  QPalette pal;  
-  int iwidth, iheight;
-  QStringList option, filelist;
-  QFile helpFile(":/help/readme.txt");
-  int ret_exec;
-  double zoomf;
-
- 
-  parseOptionAndImage(argc,argv,&option,&filelist);
-  zoomf=parseZoom(&option);
-  parseVersion(&option);
-
-  //we must respect the instance order
-  sa = new QScrollArea(  );
-  pw = new ImDisplayWidget( &filelist, sa );
-  hw = new HistoWidget(  );
-  te = new QTextEdit( );
-  pl = new ProfileLineWidget();
-  vs3d = new ViewImageSurface3D();
-  flw = new FileListWidget();
-
-  vs3d->hide();
-  vs3d->resize(512,512);
-    
-  flw->resize(400,400);
-  //flw->hide();
-  //flw->show();
-
-  pw->imageSize(&iwidth,&iheight);
-  pw->setAttribute(Qt::WA_QuitOnClose,true);
-
-  parseWidthHeight(&option,&iwidth,&iheight);
-  pw->setZoomFactor(zoomf);
-
-  pal.setColor( QPalette::Background, QColor( Qt::black ) );
-  sa->setPalette(pal);
-  sa->setWidgetResizable( true );
-  sa->setWidget( pw );
-  sa->setMaximumSize( desktop->width(), desktop->height());
-  sa->resize( ((int) (iwidth*zoomf))+4, ((int) (iheight*zoomf))+4);
-  sa->show();
-  hw->setFixedWidth(630);
-  hw->hide();
-
-  pl->resize(512,320);
-  
-  if (helpFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-    QString version;
-    version.sprintf("Version %01d.%d\n",NXV_MAJOR_VERSION,NXV_MINOR_VERSION);
-    te->append(version);
- 
-    QTextStream helpin(&helpFile);
-    while (!helpin.atEnd()) {
-      QString line = helpin.readLine();
-      te->append(line);    
+    if (options.deleteFilesOnExit) {
+        for (const QString &file : options.files)
+            QFile::remove(file);
     }
-    te->setReadOnly(true);
-    te->setFixedSize(800,600);
-    te->setAcceptRichText(true);
-    te->moveCursor(QTextCursor::Start,QTextCursor::MoveAnchor);
-    te->hide();
-  }
-
-  pw->setFocus(Qt::OtherFocusReason);
-  //->grabKeyboard();
-  //pw->hide();
-  //pw->show();
-
-  a.connect( &a, SIGNAL(lastWindowClosed()), &a, SLOT(quit()) );
-  a.connect( pw, SIGNAL(closeWindow(void)), &a, SLOT(quit()) );
-
-  a.connect( hw, SIGNAL(imageChanged()), pw, SLOT(imageChanged()));
-  a.connect( hw, SIGNAL(windowClosed()), pw, SLOT(histoWindowClose()));
-  a.connect( pw, SIGNAL(sendPtrImage(QImage*)), hw, SLOT(getPtrImage(QImage*)));
-  a.connect( pw, SIGNAL(hideHisto()), hw, SLOT(hide()));
-  a.connect( pw, SIGNAL(showHisto()), hw, SLOT(show()));
-  a.connect( pw, SIGNAL(sendPtrImageKpPrevSet(QImage*)), hw,SLOT(getPtrImageKpPrevClrTbl(QImage*)));
-  a.connect( pw, SIGNAL(colorSelected(int)), hw, SLOT(selectColorInColorTable(int)));
-
-  a.connect( pw, SIGNAL(sendPtrImageKpPrevSet(QImage*)),  pl, SLOT(getPtrImage(QImage*)));
-  a.connect( pw, SIGNAL(sendPtrImage(QImage*)), pl, SLOT(getPtrImage(QImage*)));
-  a.connect( pw, SIGNAL(newProfileCoord(QPoint,QPoint)), pl, SLOT(updateLineCoordinate(QPoint,QPoint)));
-  a.connect( hw, SIGNAL(imageChanged()), pl, SLOT(imageChanged()));
-  a.connect( pw, SIGNAL(showProfile()),pl,SLOT(show()));
-  a.connect( pw, SIGNAL(hideProfile()),pl,SLOT(hide()));
-
-  a.connect( pw, SIGNAL(showHelp()), te, SLOT(show()));
-  a.connect( pw, SIGNAL(hideHelp()), te, SLOT(hide()));
-  
-  a.connect( pw, SIGNAL(sendPtrImageToView3D(QImage*)), vs3d, SLOT(getPtrImage(QImage*)));
-  a.connect( pw, SIGNAL(show3D()), vs3d, SLOT(show()));
-  a.connect( pw, SIGNAL(hide3D()), vs3d, SLOT(hide()));
-  a.connect( vs3d, SIGNAL(windowClosed()), pw, SLOT(view3dWindowClose()));
-  a.connect( pw, SIGNAL(save3Dview(QString)), vs3d, SLOT(saveView(QString)));
-  a.connect( pw, SIGNAL(zoomFactorInit()), vs3d, SLOT(restoreView()));
-
-  a.connect( pl, SIGNAL(windowClosed()), pw, SLOT(profileWindowClose()));
-
-  a.connect( flw, SIGNAL(windowClosed()), pw, SLOT(fileListWindowClose()));
-  a.connect( pw, SIGNAL(showFileList()), flw, SLOT(show()));
-  a.connect( pw, SIGNAL(hideFileList()), flw, SLOT(hide()));
-  a.connect( pw, SIGNAL(updateFileList(QStringList)), flw, SLOT( updateList(QStringList)));
-  a.connect( flw, SIGNAL(fileSelected(int)) , pw, SLOT(loadImageInList(int)));
-
-  ret_exec = a.exec();
-
-  
-  if(option.contains("-RM")) {
-    eraseCmdLineOpenFile(&filelist);
-  }
-
-  return ret_exec;
-
+    return status;
 }

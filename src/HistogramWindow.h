@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2006-2026 Christophe Clienti
+
+#pragma once
+
+#include "ImageDocument.h"
+
+#include <QImage>
+#include <QWidget>
+
+class ColorTableWidget;
+class HistogramPlot;
+class QDial;
+class QLabel;
+
+// Histograms of the image and the tools that edit its levels and colour
+// table: gamma, saturation, normalisation, false colours and thresholding.
+class HistogramWindow : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit HistogramWindow(ImageDocument *document, QWidget *parent = nullptr);
+
+    // Adds a colour table entry to the selection (Ctrl+click in the viewer).
+    void selectColorIndex(int index);
+
+private:
+    QWidget *createColorTableGroup();
+    QWidget *createRgbGroup();
+    QWidget *createTransformGroup();
+    QWidget *createThresholdGroup();
+    QWidget *createHistogramGroup(const QString &title, HistogramPlot *plot);
+
+    void onImageReplaced(ImageDocument::ColorTablePolicy policy);
+    void onGammaChanged(int value);
+    void onSaturationChanged(int value);
+    void onRgbDialChanged();
+    void onColorSelected(QRgb color);
+    void onThresholdsChanged(HistogramPlot *source);
+    void normalize();
+    void setGrayColorTable(bool shuffled);
+    void setRandomColorTable();
+    void applyThreshold();
+
+    // Sends an image computed here to the document and refreshes the window.
+    void commit(const QImage &image);
+    // Applies the colour table being edited to the image.
+    void commitColorTable();
+    void updateHistograms();
+    void resetDials();
+
+    ImageDocument *m_document;
+
+    // Gamma and saturation are computed from these images, so moving a dial
+    // back and forth does not accumulate rounding errors.
+    QImage m_gammaSource;
+    QImage m_saturationSource;
+
+    ColorTableWidget *m_colorTable;
+    HistogramPlot *m_redPlot;
+    HistogramPlot *m_greenPlot;
+    HistogramPlot *m_bluePlot;
+
+    QDial *m_gammaDial;
+    QLabel *m_gammaLabel;
+    QDial *m_saturationDial;
+    QLabel *m_saturationLabel;
+    QDial *m_redDial;
+    QDial *m_greenDial;
+    QDial *m_blueDial;
+    QLabel *m_redLabel;
+    QLabel *m_greenLabel;
+    QLabel *m_blueLabel;
+    QDial *m_insideDial;
+    QLabel *m_insideLabel;
+    QDial *m_outsideDial;
+    QLabel *m_outsideLabel;
+};
