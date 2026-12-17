@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(nxv
-    VERSION 0.62
     DESCRIPTION "Image viewer for checking image processing results"
     HOMEPAGE_URL "http://nxv.sourceforge.net"
     LANGUAGES CXX)
@@ -16,6 +15,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(NXV_BUILD_TESTS "Build the unit tests" ON)
+set(NXV_VERSION "" CACHE STRING "Version to use instead of the one read from git")
 set(NXV_SURFACE_VIEW AUTO CACHE STRING "Build the 3D view, which needs QwtPlot3D (ON, OFF or AUTO)")
 set_property(CACHE NXV_SURFACE_VIEW PROPERTY STRINGS AUTO ON OFF)
 
@@ -66,7 +66,6 @@ message(STATUS "NxV 3D view: ${NXV_HAVE_SURFACE_VIEW}")
 
 add_library(nxv_settings INTERFACE)
 target_compile_definitions(nxv_settings INTERFACE
-    NXV_VERSION="${PROJECT_VERSION}"
     QT_NO_CAST_FROM_BYTEARRAY
     QT_NO_URL_CAST_FROM_STRING
     QT_USE_QSTRINGBUILDER
@@ -76,6 +75,23 @@ if(MSVC)
 else()
     target_compile_options(nxv_settings INTERFACE -Wall -Wextra -Wpedantic)
 endif()
+
+# --- Version, read from git at each build (see cmake/GitVersion.cmake) -------
+
+find_package(Git QUIET)
+set(NXV_VERSION_HEADER ${CMAKE_CURRENT_BINARY_DIR}/generated/nxv_version.h)
+add_custom_target(nxv_version
+    COMMAND ${CMAKE_COMMAND}
+        -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+        -DOUTPUT=${NXV_VERSION_HEADER}
+        -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
+        -DOVERRIDE=${NXV_VERSION}
+        -P ${PROJECT_SOURCE_DIR}/cmake/GitVersion.cmake
+    BYPRODUCTS ${NXV_VERSION_HEADER}
+    VERBATIM)
+add_library(nxv_version_header INTERFACE)
+add_dependencies(nxv_version_header nxv_version)
+target_include_directories(nxv_version_header INTERFACE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 # --- Image operations library (no GUI, unit tested) -------------------------
 
@@ -99,7 +115,8 @@ add_library(nxv_gui STATIC
 qt_add_resources(nxv_gui nxv_images PREFIX /images BASE resources FILES resources/start.png)
 qt_add_resources(nxv_gui nxv_icons PREFIX /icons BASE resources FILES resources/icon.png)
 qt_add_resources(nxv_gui nxv_help PREFIX /help BASE resources FILES resources/help.html)
-target_link_libraries(nxv_gui PUBLIC nxv_core Qt6::Widgets Qwt::Qwt PRIVATE nxv_settings)
+target_link_libraries(nxv_gui PUBLIC nxv_core Qt6::Widgets Qwt::Qwt
+    PRIVATE nxv_settings nxv_version_header)
 
 if(NXV_HAVE_SURFACE_VIEW)
     target_sources(nxv_gui PRIVATE src/SurfaceWindow.cpp src/SurfaceWindow.h)
@@ -108,7 +125,7 @@ if(NXV_HAVE_SURFACE_VIEW)
 endif()
 
 qt_add_executable(nxv WIN32 MACOSX_BUNDLE src/main.cpp)
-target_link_libraries(nxv PRIVATE nxv_gui nxv_settings)
+target_link_libraries(nxv PRIVATE nxv_gui nxv_settings nxv_version_header)
 
 install(TARGETS nxv BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(UNIX AND NOT APPLE)

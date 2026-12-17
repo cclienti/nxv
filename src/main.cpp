@@ -3,6 +3,7 @@
 
 #include "ImageView.h"
 #include "ViewerWindow.h"
+#include "nxv_version.h"
 
 #include <QApplication>
 #include <QFile>

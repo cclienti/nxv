@@ -2,6 +2,7 @@
 // Copyright (c) 2006-2026 Christophe Clienti
 
 #include "ViewerWindow.h"
+#include "nxv_version.h"
 
 #include "FileListWindow.h"
 #include "HistogramWindow.h"

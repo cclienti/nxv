@@ -39,8 +39,23 @@ CMake options:
 |---|---|---|
 | `NXV_SURFACE_VIEW` | `AUTO` | `ON` requires QwtPlot3D, `OFF` builds without the 3D view |
 | `NXV_BUILD_TESTS` | `ON` | Builds the unit tests |
+| `NXV_VERSION` | from git | Forces the version string |
 | `QWT_INCLUDE_DIR`, `QWT_LIBRARY` | found automatically | Location of Qwt |
 | `QWTPLOT3D_INCLUDE_DIR`, `QWTPLOT3D_LIBRARY` | found automatically | Location of QwtPlot3D |
+
+## Versions
+
+The version comes from git: releases are tags named `v<version>`, and each
+build runs `git describe`. Between releases it reads like
+`0.63-4-g1a2b3c4` (4 commits after v0.63), with `-dirty` when there are
+uncommitted changes. To release:
+
+```sh
+git tag -a v0.63 -m "NxV 0.63"
+git archive --prefix=nxv-0.63/ -o nxv-0.63.tar.gz v0.63
+```
+
+Archives made with `git archive` keep the version in the `VERSION` file.
 
 ## Source layout
 

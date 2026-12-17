@@ -4,6 +4,7 @@ Release:        1%{?dist}
 Summary:        Image viewer for checking image processing results
 License:        GPL-2.0-or-later
 URL:            http://nxv.sourceforge.net
+# git archive --prefix=nxv-%{version}/ -o nxv-%{version}.tar.gz v%{version}
 Source0:        %{name}-%{version}.tar.gz
 
 BuildRequires:  cmake >= 3.21
