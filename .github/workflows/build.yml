@@ -141,9 +141,12 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          # The pipe makes PowerShell wait for the program and get its output.
-          $out = & build\packaged-test\tst_viewer.exe surfaceView | Out-String
+          # The pipe makes PowerShell wait for the program. The results go to a
+          # file: the console output of this GUI program is lost.
+          $results = "$PWD\build\surface-view.txt"
+          & build\packaged-test\tst_viewer.exe surfaceView -o "$results,txt" | Out-Null
           $code = $LASTEXITCODE
+          $out = if (Test-Path $results) { Get-Content -Raw $results } else { '' }
           $out
           if ($code -ne 0 -or $out -notmatch 'PASS   : TestViewer::surfaceView\(\)') {
             throw "The 3D view test did not pass ($code)"
