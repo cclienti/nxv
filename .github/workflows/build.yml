@@ -141,8 +141,13 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          & build\packaged-test\tst_viewer.exe surfaceView
-          if ($LASTEXITCODE -ne 0) { throw "The 3D view test failed ($LASTEXITCODE)" }
+          # The pipe makes PowerShell wait for the program and get its output.
+          $out = & build\packaged-test\tst_viewer.exe surfaceView | Out-String
+          $code = $LASTEXITCODE
+          $out
+          if ($code -ne 0 -or $out -notmatch 'PASS   : TestViewer::surfaceView\(\)') {
+            throw "The 3D view test did not pass ($code)"
+          }
 
       - name: Make the installer and the portable zip
         shell: pwsh
