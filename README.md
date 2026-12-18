@@ -75,6 +75,12 @@ The scripts can be run by hand: `packaging/linux/build-qwt.sh` and
 `packaging/linux/make-appimage.sh` on Linux, `packaging/windows/deploy.sh` in
 an MSYS2 UCRT64 shell then Inno Setup on `packaging/windows/nxv.iss` on Windows.
 
+For Fedora and other RPM distributions, `packaging/rpm/make-rpm.sh [OUTPUT_DIR]`
+builds the source and binary RPMs from the git checkout (it needs `rpmbuild`
+and the build requirements of `packaging/rpm/nxv.spec.in`). Their version comes
+from `git describe`, like the AppImage's, so a release needs only a tag: no
+file has to be edited.
+
 ## Source layout
 
 | Path | Content |
@@ -90,7 +96,7 @@ an MSYS2 UCRT64 shell then Inno Setup on `packaging/windows/nxv.iss` on Windows.
 | `src/FileListWindow.*` | File list |
 | `tests/` | Unit tests (Qt Test) |
 | `resources/` | Images and help page compiled in the executable |
-| `packaging/` | RPM spec, desktop entry and icon, AppImage and Windows installer scripts |
+| `packaging/` | Desktop entry and icon; AppImage (`linux/`), RPM (`rpm/`) and Windows installer (`windows/`) scripts |
 | `.github/workflows/` | CI: build, tests and packages |
 
 The code is formatted with `clang-format` (see `.clang-format`).
