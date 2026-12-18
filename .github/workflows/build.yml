@@ -1,0 +1,163 @@
+# Builds and tests NxV on Linux and Windows, and packages it: an AppImage, a
+# Windows installer and a portable Windows zip, kept as artifacts of the run.
+# Pushing a tag v<version> also makes a draft GitHub release with them.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: 6.12.1  # Linux only: on Windows, Qt is the one MSYS2 has at the time
+  QWT_VERSION: 6.3.0
+
+jobs:
+  linux:
+    name: Linux AppImage
+    # An AppImage runs on distributions whose glibc is at least as recent as
+    # the one of the machine that built it: build on the oldest supported Ubuntu.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the version comes from git describe: get the tags
+
+      - name: Install the build tools and the libraries Qt loads
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev \
+            libegl1 libopengl0 libfontconfig1 libdbus-1-3 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtgraphs qtquick3d qtshadertools qtquicktimeline qtimageformats
+          cache: true
+
+      - name: Restore Qwt
+        id: qwt
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/qwt
+          key: qwt-${{ env.QWT_VERSION }}-qt-${{ env.QT_VERSION }}-ubuntu-22.04-${{ hashFiles('packaging/linux/build-qwt.sh') }}
+
+      - name: Build Qwt
+        if: steps.qwt.outputs.cache-hit != 'true'
+        run: packaging/linux/build-qwt.sh "$RUNNER_TEMP/qwt" "$QWT_VERSION"
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/qwt"
+          -DNXV_SURFACE_VIEW=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Make the AppImage
+        run: packaging/linux/make-appimage.sh build "$RUNNER_TEMP/qwt" dist
+
+      - name: Check that the AppImage starts
+        run: QT_QPA_PLATFORM=offscreen APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Qt (with Qt Graphs) and Qwt built with MinGW, from MSYS2.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git
+          pacboy: >-
+            cc:p cmake:p ninja:p qwt-qt6:p qt6-base:p qt6-declarative:p
+            qt6-graphs:p qt6-quick3d:p qt6-shadertools:p qt6-quicktimeline:p
+            qt6-imageformats:p qt6-svg:p
+
+      - name: Configure
+        run: |
+          git config --global --add safe.directory "$(pwd)"  # for git describe
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNXV_SURFACE_VIEW=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Gather nxv.exe and its DLLs
+        run: packaging/windows/deploy.sh build dist/nxv
+
+      - name: Check that NxV starts outside MSYS2
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $out = & dist\nxv\nxv.exe --version | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "nxv.exe --version failed ($LASTEXITCODE)" }
+          $out
+
+      - name: Make the installer and the portable zip
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path build\generated\nxv_version.h `
+                      -Pattern '#define NXV_VERSION "(.*)"').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\dist\nxv" "/DOutputDir=$PWD\dist" `
+            packaging\windows\nxv.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)" }
+          Compress-Archive -Path dist\nxv -DestinationPath "dist\NxV-$version-x64-portable.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      # A draft: check it, then publish it from the Releases page.
+      - uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: dist/*
+          generate_release_notes: true

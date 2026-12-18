@@ -1,0 +1,2 @@
+// Icon of nxv.exe, shown by the Windows Explorer and the taskbar.
+IDI_ICON1 ICON "nxv.ico"

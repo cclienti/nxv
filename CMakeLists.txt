@@ -41,13 +41,17 @@ set_target_properties(Qwt::Qwt PROPERTIES
     IMPORTED_LOCATION "${QWT_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${QWT_INCLUDE_DIR}"
     INTERFACE_LINK_LIBRARIES Qt6::Widgets)
+if(WIN32)
+    # Qwt is built as a DLL: its headers must import the symbols.
+    set_property(TARGET Qwt::Qwt APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS QWT_DLL)
+endif()
 
 if(NOT NXV_SURFACE_VIEW STREQUAL "OFF")
-    find_package(Qt6 6.8 QUIET COMPONENTS Graphs GraphsWidgets QuickWidgets)
+    find_package(Qt6 6.12 QUIET COMPONENTS Graphs GraphsWidgets QuickWidgets)
     if(Qt6GraphsWidgets_FOUND AND Qt6QuickWidgets_FOUND)
         set(NXV_HAVE_SURFACE_VIEW ON)
     elseif(NXV_SURFACE_VIEW STREQUAL "ON")
-        message(FATAL_ERROR "Qt Graphs 6.8+ not found (Fedora: qt6-qtgraphs-devel). "
+        message(FATAL_ERROR "Qt Graphs 6.12+ not found (Fedora: qt6-qtgraphs-devel). "
                             "Set NXV_SURFACE_VIEW=OFF to build without the 3D view.")
     endif()
 endif()
@@ -118,12 +122,14 @@ endif()
 
 qt_add_executable(nxv WIN32 MACOSX_BUNDLE src/main.cpp)
 target_link_libraries(nxv PRIVATE nxv_gui nxv_settings nxv_version_header)
+if(WIN32)
+    target_sources(nxv PRIVATE packaging/windows/nxv.rc)
+endif()
 
 install(TARGETS nxv BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(UNIX AND NOT APPLE)
     install(FILES packaging/nxv.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-    install(FILES resources/icon.png
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/32x32/apps RENAME nxv.png)
+    install(FILES packaging/nxv.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/32x32/apps)
 endif()
 
 # --- Tests -------------------------------------------------------------------

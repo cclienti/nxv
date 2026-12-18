@@ -20,7 +20,7 @@ nxv -z1.5 -w512 -h512 results/*.png
 ## Building
 
 NxV needs a C++20 compiler, CMake 3.21+, Qt 6.5+ and [Qwt](https://qwt.sourceforge.io)
-6.2+. The 3D view also needs Qt Graphs (Qt 6.8+); without it NxV is built
+6.2+. The 3D view also needs Qt Graphs (Qt 6.12+); without it NxV is built
 without the 3D view.
 
 On Fedora:
@@ -56,6 +56,25 @@ git archive --prefix=nxv-0.63/ -o nxv-0.63.tar.gz v0.63
 
 Archives made with `git archive` keep the version in the `VERSION` file.
 
+## Packages
+
+The CI (`.github/workflows/build.yml`) builds and tests NxV at each push and
+makes, as artifacts of the run:
+
+- `NxV-<version>-x86_64.AppImage`, for Linux. It is built on Ubuntu 22.04 with
+  Qt from the Qt online repository, and runs on distributions with glibc 2.35
+  or later. It works on X11 and Wayland.
+- `NxV-<version>-setup-x64.exe`, an installer for Windows, and
+  `NxV-<version>-x64-portable.zip`. They are built with MSYS2 (MinGW, and the
+  Qt and Qwt packages of MSYS2).
+
+Pushing a `v<version>` tag also makes a draft GitHub release with these files:
+check it, then publish it from the Releases page.
+
+The scripts can be run by hand: `packaging/linux/build-qwt.sh` and
+`packaging/linux/make-appimage.sh` on Linux, `packaging/windows/deploy.sh` in
+an MSYS2 UCRT64 shell then Inno Setup on `packaging/windows/nxv.iss` on Windows.
+
 ## Source layout
 
 | Path | Content |
@@ -71,7 +90,8 @@ Archives made with `git archive` keep the version in the `VERSION` file.
 | `src/FileListWindow.*` | File list |
 | `tests/` | Unit tests (Qt Test) |
 | `resources/` | Images and help page compiled in the executable |
-| `packaging/` | RPM spec, desktop entry and the old (Qt 4) Windows installer script |
+| `packaging/` | RPM spec, desktop entry and icon, AppImage and Windows installer scripts |
+| `.github/workflows/` | CI: build, tests and packages |
 
 The code is formatted with `clang-format` (see `.clang-format`).
 
