@@ -128,6 +128,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "nxv.exe --version failed ($LASTEXITCODE)" }
           $out
 
+      # The 3D view loads QML modules and plugins at run time: open it on this
+      # real Windows, with the DLLs and the qt.conf of the package, by running
+      # its test from a copy of the packaged folder.
+      - name: Copy the 3D view test in the packaged folder
+        run: |
+          rm -rf build/packaged-test
+          cp -r dist/nxv build/packaged-test
+          cp build/tst_viewer.exe "$MINGW_PREFIX/bin/Qt6Test.dll" build/packaged-test/
+
+      - name: Test the 3D view outside MSYS2
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & build\packaged-test\tst_viewer.exe surfaceView
+          if ($LASTEXITCODE -ne 0) { throw "The 3D view test failed ($LASTEXITCODE)" }
+
       - name: Make the installer and the portable zip
         shell: pwsh
         run: |

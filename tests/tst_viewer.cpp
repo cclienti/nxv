@@ -6,6 +6,9 @@
 #include "ImageView.h"
 #include "ProfileWindow.h"
 #include "ViewerWindow.h"
+#ifdef NXV_HAVE_SURFACE_VIEW
+#include "SurfaceWindow.h"
+#endif
 
 #include <QApplication>
 #include <QComboBox>
@@ -199,6 +202,28 @@ private slots:
         QTest::keyClick(viewer.view(), Qt::Key_P);
         QVERIFY(!profile->isVisible());
     }
+
+#ifdef NXV_HAVE_SURFACE_VIEW
+    // Opens the 3D view and lets Qt Quick render it. The CI also runs this test
+    // from the packaged Windows folder: it fails there when the package misses
+    // what Qt Graphs loads at run time (QML modules, plugins).
+    void surfaceView()
+    {
+        if (QGuiApplication::platformName() == u"offscreen"_s)
+            QSKIP("The 3D view needs a graphics API, which the offscreen platform lacks");
+        ViewerWindow viewer({grayPath()});
+        viewer.show();
+        auto *surface = toolWindow<SurfaceWindow>();
+        QVERIFY(surface);
+
+        QTest::keyClick(viewer.view(), Qt::Key_D);
+        QVERIFY(surface->isVisible());
+        QVERIFY(QTest::qWaitForWindowExposed(surface));
+        QTest::qWait(1000); // a few frames
+        QTest::keyClick(viewer.view(), Qt::Key_D);
+        QVERIFY(!surface->isVisible());
+    }
+#endif
 
     void channelChoice()
     {
