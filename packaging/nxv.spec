@@ -1,9 +1,9 @@
 Name:           nxv
-Version:        0.62
+Version:        0.70
 Release:        1%{?dist}
 Summary:        Image viewer for checking image processing results
 License:        GPL-2.0-or-later
-URL:            http://nxv.sourceforge.net
+URL:            https://github.com/cclienti/nxv
 # git archive --prefix=nxv-%{version}/ -o nxv-%{version}.tar.gz v%{version}
 Source0:        %{name}-%{version}.tar.gz
 
@@ -43,5 +43,9 @@ algorithms. It provides:
 %{_datadir}/icons/hicolor/32x32/apps/nxv.png
 
 %changelog
+* Thu Dec 17 2026 Christophe Clienti <cclienti@users.noreply.github.com> - 0.70-1
+- Qt 6 port; 3D view with Qt Graphs; colour spaces for the histogram,
+  the profile and the 3D view; help in Markdown.
+
 * Wed Nov 14 2007 impchris <impchris@users.sourceforge.net> - 0.60-1
 - Initial build.
