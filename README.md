@@ -64,6 +64,9 @@ makes, as artifacts of the run:
 - `NxV-<version>-x86_64.AppImage`, for Linux. It is built on Ubuntu 22.04 with
   Qt from the Qt online repository, and runs on distributions with glibc 2.35
   or later. It works on X11 and Wayland.
+- `nxv-<version>-1.fc45.x86_64.rpm`, for Fedora 45, and its source RPM, which
+  rebuilds on other RPM distributions with `rpmbuild --rebuild`. They are built
+  in a Fedora container with `packaging/rpm/make-rpm.sh`.
 - `NxV-<version>-setup-x64.exe`, an installer for Windows, and
   `NxV-<version>-x64-portable.zip`. They are built with MSYS2 (MinGW, and the
   Qt and Qwt packages of MSYS2).
