@@ -17,6 +17,16 @@ cp "$build/nxv.exe" "$dest/"
 # Qt libraries, plugins and the QML modules of the 3D view.
 windeployqt6 --release --no-translations --qmldir "$src/packaging/qml" "$dest/nxv.exe"
 
+# The Qt of MSYS2 looks for its QML modules in share/qt6/qml, relative to its
+# DLLs: point it to the folders made by windeployqt instead. Without the QML
+# modules, the 3D view crashes when it opens.
+cat > "$dest/qt.conf" <<'EOF'
+[Paths]
+Prefix = .
+Plugins = .
+QmlImports = qml
+EOF
+
 # windeployqt only copies Qt: add the other MSYS2 DLLs that the deployed
 # binaries load (Qwt, the MinGW runtime, ICU, libpng...), until none is missing.
 while :; do
