@@ -48,8 +48,13 @@ private:
     void setRandomColorTable();
     void applyThreshold();
 
-    // Sends an image computed here to the document and refreshes the window.
+    // Sends an edited image to the document and makes it the source of the
+    // gamma and saturation dials, which go back to 100%.
     void commit(const QImage &image);
+    // Sends an image to the document and refreshes the histograms.
+    void publish(const QImage &image);
+    // Applies the gamma, then the saturation, of the dials to m_adjustSource.
+    void applyAdjustments();
     // Applies the colour table being edited to the image.
     void commitColorTable();
     void updateHistograms();
@@ -57,10 +62,9 @@ private:
 
     ImageDocument *m_document;
 
-    // Gamma and saturation are computed from these images, so moving a dial
-    // back and forth does not accumulate rounding errors.
-    QImage m_gammaSource;
-    QImage m_saturationSource;
+    // The image before gamma and saturation: the dials always compute from
+    // it, so moving them back and forth does not accumulate rounding errors.
+    QImage m_adjustSource;
 
     ColorTableWidget *m_colorTable;
     HistogramPlot *m_redPlot;

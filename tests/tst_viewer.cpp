@@ -12,6 +12,7 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QDial>
 #include <QGroupBox>
 #include <QMouseEvent>
 #include <QPushButton>
@@ -279,6 +280,34 @@ private slots:
 
         QTest::keyClick(viewer.view(), Qt::Key_Escape); // restores the gray file colours
         QCOMPARE(viewer.image().colorTable(), ImageOps::grayColorTable());
+    }
+
+    // Each dial computes from the image as it was before any of them moved:
+    // turning them back restores it, whatever the order of the moves.
+    void gammaAndSaturationAreReversible()
+    {
+        ViewerWindow viewer({colorPath(), grayPath()});
+        auto *histogram = toolWindow<HistogramWindow>();
+        auto *gamma = histogram->findChild<QDial *>(u"gammaDial"_s);
+        auto *saturation = histogram->findChild<QDial *>(u"saturationDial"_s);
+        QVERIFY(gamma && saturation);
+        QTest::keyClick(viewer.view(), Qt::Key_E);
+
+        const QImage original = viewer.image();
+        for (int value : {150, 250, 400, 300, 200})
+            gamma->setValue(value);
+        saturation->setValue(300);
+        QVERIFY(viewer.image() != original);
+        gamma->setValue(100);
+        saturation->setValue(100);
+        QCOMPARE(viewer.image(), original);
+
+        QTest::keyClick(viewer.view(), Qt::Key_PageDown); // a gray image
+        const QImage gray = viewer.image();
+        for (int value : {400, 20, 300})
+            gamma->setValue(value);
+        gamma->setValue(100);
+        QCOMPARE(viewer.image(), gray);
     }
 
     void reloadsChangedFile()

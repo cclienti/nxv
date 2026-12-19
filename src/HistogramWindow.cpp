@@ -149,8 +149,10 @@ QWidget *HistogramWindow::createTransformGroup()
 
     // Dial values are factors x 100.
     m_gammaDial = createDial(1, 400, 100);
+    m_gammaDial->setObjectName(QStringLiteral("gammaDial"));
     m_gammaLabel = new QLabel(factorText(tr("Gamma"), 100));
     m_saturationDial = createDial(0, 400, 100);
+    m_saturationDial->setObjectName(QStringLiteral("saturationDial"));
     m_saturationLabel = new QLabel(factorText(tr("Saturation"), 100));
 
     auto *group = new QGroupBox(tr("Color Transform"));
@@ -231,29 +233,30 @@ void HistogramWindow::onImageReplaced(ImageDocument::ColorTablePolicy policy)
         m_colorTable->setColorTable(image.colorTable());
     }
 
-    m_gammaSource = image;
-    m_saturationSource = image;
+    m_adjustSource = image;
     updateHistograms();
 }
 
 void HistogramWindow::onGammaChanged(int value)
 {
     m_gammaLabel->setText(factorText(tr("Gamma"), value));
-    QImage image = ImageOps::gammaCorrected(m_gammaSource, value / 100.0);
-    if (ImageOps::isIndexed(image))
-        image.setColorTable(m_document->image().colorTable()); // may have been edited since
-    commit(image);
-    m_saturationSource = image;
+    applyAdjustments();
 }
 
 void HistogramWindow::onSaturationChanged(int value)
 {
     m_saturationLabel->setText(factorText(tr("Saturation"), value));
-    if (ImageOps::isIndexed(m_saturationSource))
-        return; // gray levels have no saturation
-    const QImage image = ImageOps::saturationAdjusted(m_saturationSource, value / 100.0);
-    commit(image);
-    m_gammaSource = image;
+    applyAdjustments();
+}
+
+void HistogramWindow::applyAdjustments()
+{
+    QImage image = ImageOps::gammaCorrected(m_adjustSource, m_gammaDial->value() / 100.0);
+    if (ImageOps::isIndexed(image)) // gray levels have no saturation
+        image.setColorTable(m_document->image().colorTable()); // may have been edited since
+    else
+        image = ImageOps::saturationAdjusted(image, m_saturationDial->value() / 100.0);
+    publish(image);
 }
 
 void HistogramWindow::onRgbDialChanged()
@@ -341,9 +344,16 @@ void HistogramWindow::applyThreshold()
 
 void HistogramWindow::commit(const QImage &image)
 {
+    // The image includes the gamma and saturation: it is the new source, and
+    // the dials start again from it.
+    m_adjustSource = image;
+    resetDials();
+    publish(image);
+}
+
+void HistogramWindow::publish(const QImage &image)
+{
     m_document->editImage(image);
-    m_gammaSource = image;
-    m_saturationSource = image;
     updateHistograms();
 }
 
