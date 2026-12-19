@@ -53,7 +53,7 @@ QValue3DAxis *createAxis(const QString &title)
     axis->setTitle(title);
     axis->setTitleVisible(true);
     axis->setLabelFormat(QStringLiteral("%d"));
-    axis->setLabelSize(2.5);        // the default is hard to read
+    axis->setLabelSize(1.8);        // with the bigger theme font: see the constructor
     axis->setLabelAutoAngle(30.0f); // turn labels towards the camera
     return axis;
 }
@@ -72,7 +72,7 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     , m_readout(new QLabel)
 {
     setWindowTitle(tr("NxV - 3D View"));
-    resize(700, 560);
+    resize(1000, 800);
 
     m_stepSlider->setRange(1, 32);
     m_stepSlider->setValue(4);
@@ -99,6 +99,17 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     m_quickWidget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_graph->setWidget(m_quickWidget);
     m_graph->activeTheme()->setColorScheme(QGraphsTheme::ColorScheme::Light);
+    // Qt Graphs sets no gap between an axis title and its tick labels: without
+    // their boxes, the texts no longer touch.
+    m_graph->activeTheme()->setLabelBackgroundVisible(false);
+    m_graph->activeTheme()->setLabelBorderVisible(false);
+    // A bigger font gives bigger, sharper labels: Qt Graphs draws each one
+    // into a texture of the font's size.
+    QFont labelFont = m_graph->activeTheme()->labelFont();
+    labelFont.setPointSizeF(labelFont.pointSizeF() * 1.5);
+    labelFont.setStyleStrategy(QFont::PreferAntialias);
+    m_graph->activeTheme()->setLabelFont(labelFont);
+    m_graph->setMsaaSamples(4); // smooth the edges of the scene and of the labels
     // Rotate with the left button, pan with the right one, zoom with the wheel.
     m_graph->setDragButton(Qt::LeftButton);
     m_graph->setPanEnabled(true);
