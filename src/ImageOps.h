@@ -91,6 +91,13 @@ enum class Channel {
     Hue,        // HSV hue in degrees [0, 360); 0 for grays
     Saturation, // HSV saturation in [0, 255]
     Value,      // HSV value (max of R, G, B)
+    HslSaturation, // HSL saturation in [0, 255]
+    HslLightness,  // HSL lightness (max + min) / 2
+    Chroma,        // C* of CIE LCh: sqrt(a*^2 + b*^2), about [0, 134] for sRGB colours
+    LabHue,        // h of CIE LCh: angle of (a*, b*) in degrees [0, 360); 0 for grays
+    CieX,          // X of CIE XYZ (D65), x 100: [0, 95.047] for sRGB colours
+    CieY,          // Y of CIE XYZ: relative luminance, [0, 100]
+    CieZ,          // Z of CIE XYZ: [0, 108.883]
 };
 
 struct ValueRange {
@@ -101,11 +108,12 @@ struct ValueRange {
 // The value of a channel for a colour, in the channel's natural unit.
 double channelValue(QRgb color, Channel channel);
 
-// The range channelValue() can take for a channel (a little wider for a*, b*).
+// The range channelValue() can take for a channel (a little wider for a*, b*,
+// C*, X and Z).
 ValueRange channelRange(Channel channel);
 
 // Colour spaces shown as three channels (histogram and profile windows).
-enum class ColorSpace { RGB, YUV, Lab, HSV };
+enum class ColorSpace { RGB, YUV, Lab, LCh, HSV, HSL, XYZ };
 
 // The three channels of a colour space, e.g. Y, U, V.
 std::array<Channel, 3> channels(ColorSpace space);

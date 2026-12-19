@@ -24,8 +24,10 @@ QColor plotColor(ImageOps::Channel channel);
 // e.g. "RGB", "YUV".
 QString name(ImageOps::ColorSpace space);
 
+// The colour space lists, in display order.
 inline constexpr ImageOps::ColorSpace ColorSpaces[] = {
     ImageOps::ColorSpace::RGB, ImageOps::ColorSpace::YUV, ImageOps::ColorSpace::Lab,
-    ImageOps::ColorSpace::HSV};
+    ImageOps::ColorSpace::LCh, ImageOps::ColorSpace::HSV, ImageOps::ColorSpace::HSL,
+    ImageOps::ColorSpace::XYZ};
 
 } // namespace ChannelNames

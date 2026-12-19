@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <numbers>
 #include <utility>
 
 namespace ImageOps {
@@ -328,6 +329,21 @@ double linearized(int component)
     return table[component];
 }
 
+struct Xyz {
+    double x, y, z;
+};
+
+// sRGB -> CIE XYZ (D65), with Y in [0, 1].
+Xyz toXyz(QRgb color)
+{
+    const double r = linearized(qRed(color));
+    const double g = linearized(qGreen(color));
+    const double b = linearized(qBlue(color));
+    return {0.4124564 * r + 0.3575761 * g + 0.1804375 * b,
+            0.2126729 * r + 0.7151522 * g + 0.0721750 * b,
+            0.0193339 * r + 0.1191920 * g + 0.9503041 * b};
+}
+
 struct Lab {
     double l, a, b;
 };
@@ -335,12 +351,10 @@ struct Lab {
 // sRGB -> CIE XYZ (D65) -> CIE Lab, relative to the D65 white point.
 Lab toLab(QRgb color)
 {
-    const double r = linearized(qRed(color));
-    const double g = linearized(qGreen(color));
-    const double b = linearized(qBlue(color));
-    const double x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047;
-    const double y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
-    const double z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883;
+    const Xyz xyz = toXyz(color);
+    const double x = xyz.x / 0.95047;
+    const double y = xyz.y;
+    const double z = xyz.z / 1.08883;
 
     const auto f = [](double t) {
         constexpr double epsilon = 216.0 / 24389.0;
@@ -349,6 +363,34 @@ Lab toLab(QRgb color)
     };
     const double fx = f(x), fy = f(y), fz = f(z);
     return {116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)};
+}
+
+// C* of CIE LCh.
+double chroma(const Lab &lab)
+{
+    return std::hypot(lab.a, lab.b);
+}
+
+// h of CIE LCh, in degrees. Grays have no hue: their a* and b* are rounding
+// errors, whose angle would be noise.
+double labHue(const Lab &lab)
+{
+    if (chroma(lab) < 0.01)
+        return 0;
+    const double h = std::atan2(lab.b, lab.a) * 180 / std::numbers::pi;
+    return h < 0 ? h + 360 : h;
+}
+
+// HSL saturation in [0, 255]: the spread of the components relative to the
+// largest one their lightness allows.
+double hslSaturation(QRgb color)
+{
+    const int r = qRed(color), g = qGreen(color), b = qBlue(color);
+    const int max = std::max({r, g, b}), min = std::min({r, g, b});
+    const int sum = max + min;
+    if (max == min)
+        return 0;
+    return 255.0 * (max - min) / (sum <= 255 ? sum : 510 - sum);
 }
 
 double hue(QRgb color)
@@ -403,6 +445,20 @@ double channelValue(QRgb color, Channel channel)
     }
     case Channel::Value:
         return std::max({r, g, b});
+    case Channel::HslSaturation:
+        return hslSaturation(color);
+    case Channel::HslLightness:
+        return (std::max({r, g, b}) + std::min({r, g, b})) / 2;
+    case Channel::Chroma:
+        return chroma(toLab(color));
+    case Channel::LabHue:
+        return labHue(toLab(color));
+    case Channel::CieX:
+        return 100 * toXyz(color).x;
+    case Channel::CieY: // clamped: white gives 100.00001 with rounded matrices
+        return std::min(100 * toXyz(color).y, 100.0);
+    case Channel::CieZ:
+        return 100 * toXyz(color).z;
     }
     return 0;
 }
@@ -419,7 +475,15 @@ ValueRange channelRange(Channel channel)
     case Channel::LabB:
         return {-128, 128};
     case Channel::Hue:
+    case Channel::LabHue:
         return {0, 360};
+    case Channel::Chroma:
+        return {0, 140};
+    case Channel::CieX:
+    case Channel::CieY:
+        return {0, 100};
+    case Channel::CieZ:
+        return {0, 110};
     default:
         return {0, 255};
     }
@@ -432,8 +496,14 @@ std::array<Channel, 3> channels(ColorSpace space)
         return {Channel::Luma, Channel::ChromaU, Channel::ChromaV};
     case ColorSpace::Lab:
         return {Channel::Lightness, Channel::LabA, Channel::LabB};
+    case ColorSpace::LCh:
+        return {Channel::Lightness, Channel::Chroma, Channel::LabHue};
     case ColorSpace::HSV:
         return {Channel::Hue, Channel::Saturation, Channel::Value};
+    case ColorSpace::HSL:
+        return {Channel::Hue, Channel::HslSaturation, Channel::HslLightness};
+    case ColorSpace::XYZ:
+        return {Channel::CieX, Channel::CieY, Channel::CieZ};
     case ColorSpace::RGB:
         break;
     }
@@ -442,9 +512,18 @@ std::array<Channel, 3> channels(ColorSpace space)
 
 std::array<double, 3> colorSpaceValues(QRgb color, ColorSpace space)
 {
+    // Convert once for the spaces derived from CIE XYZ.
     if (space == ColorSpace::Lab) {
         const Lab lab = toLab(color);
         return {std::clamp(lab.l, 0.0, 100.0), lab.a, lab.b};
+    }
+    if (space == ColorSpace::LCh) {
+        const Lab lab = toLab(color);
+        return {std::clamp(lab.l, 0.0, 100.0), chroma(lab), labHue(lab)};
+    }
+    if (space == ColorSpace::XYZ) {
+        const Xyz xyz = toXyz(color);
+        return {100 * xyz.x, std::min(100 * xyz.y, 100.0), 100 * xyz.z};
     }
     const auto [c0, c1, c2] = channels(space);
     return {channelValue(color, c0), channelValue(color, c1), channelValue(color, c2)};

@@ -7,7 +7,8 @@ NxV is a 2D image viewer for people who develop image processing algorithms. It
 gives the tools needed to check their results:
 
 - pixel values, line profiles and a 3D view of the levels;
-- histograms in RGB, YUV, CIE Lab or HSV, normalisation, gamma and saturation;
+- histograms in RGB, YUV, CIE Lab, CIE LCh, HSV, HSL or CIE XYZ,
+  normalisation, gamma and saturation;
 - false colours, kept while browsing a series of images;
 - crop, flips and transposition;
 - automatic reload of the image when its file changes.
@@ -112,9 +113,10 @@ the level under the mouse. Only the levels used by the image are drawn.
 | Gamma, Saturation | Correct the image; the factors apply to the image as it was when the dial was first moved, so going back to 1.00 restores it |
 
 **Histograms**: for colour images, the **Channels** list shows the channels of
-RGB, YUV, CIE Lab or HSV; hover a histogram title for its definition. Outside
-RGB, the 256 bars cover the range of the channel (0 to 100 for L*, -128 to 128
-for a*...) and a dashed line marks 0 for the signed channels U, V, a* and b*.
+RGB, YUV, CIE Lab, CIE LCh, HSV, HSL or CIE XYZ; hover a histogram title for
+its definition. Outside RGB, the 256 bars cover the range of the channel (0 to
+100 for L*, -128 to 128 for a*, 0 to 360 for the hues...) and a dashed line
+marks 0 for the signed channels U, V, a* and b*.
 Each histogram gives the min, max and mean of the channel.
 
 **Threshold** (RGB levels only): left drag on a histogram moves the nearest
@@ -125,15 +127,17 @@ value and the others to the **Out** value; KEEP leaves them unchanged.
 ## Line profile (P)
 
 Select a segment with **Ctrl + middle drag** on the image: the window plots
-the channels along it, in RGB, YUV, CIE Lab or HSV (**Channels** list). Gray
-images are plotted with their displayed colours, false colours included.
+the channels along it, in RGB, YUV, CIE Lab, CIE LCh, HSV, HSL or CIE XYZ
+(**Channels** list). Gray images are plotted with their displayed colours,
+false colours included.
 
 ## 3D view (D)
 
 The image as a surface: the height is the level of each pixel. For colour
 images, the **Height** list chooses the channel: Y (luma, the default), U, V,
-R, G, B, the mean of R, G and B, L*, a*, b* or H, S, V. Gray images always use
-their levels, whatever their false colours.
+R, G, B, the mean of R, G and B, L*, a*, b*, C*, h (LCh), H, S, V (HSV), S, L
+(HSL) or X, Y, Z (CIE XYZ). Gray images always use their levels, whatever their
+false colours.
 
 | Action | Effect |
 |---|---|

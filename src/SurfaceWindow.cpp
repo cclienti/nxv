@@ -32,8 +32,10 @@ constexpr ImageOps::Channel HeightChannels[] = {
     ImageOps::Channel::Luma,  ImageOps::Channel::ChromaU,   ImageOps::Channel::ChromaV,
     ImageOps::Channel::Red,   ImageOps::Channel::Green,     ImageOps::Channel::Blue,
     ImageOps::Channel::Mean,  ImageOps::Channel::Lightness, ImageOps::Channel::LabA,
-    ImageOps::Channel::LabB,  ImageOps::Channel::Hue,       ImageOps::Channel::Saturation,
-    ImageOps::Channel::Value,
+    ImageOps::Channel::LabB,  ImageOps::Channel::Chroma,    ImageOps::Channel::LabHue,
+    ImageOps::Channel::Hue,   ImageOps::Channel::Saturation, ImageOps::Channel::Value,
+    ImageOps::Channel::HslSaturation, ImageOps::Channel::HslLightness,
+    ImageOps::Channel::CieX,  ImageOps::Channel::CieY,      ImageOps::Channel::CieZ,
 };
 
 // Sample positions 0, step, 2 step... and always the last pixel.

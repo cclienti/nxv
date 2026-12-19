@@ -222,6 +222,34 @@ private slots:
         QTest::newRow("S gray") << gray << C::Saturation << 0.0;
         QTest::newRow("S") << qRgb(100, 50, 50) << C::Saturation << 127.5;
         QTest::newRow("V") << qRgb(10, 200, 30) << C::Value << 200.0;
+
+        QTest::newRow("HSL S red") << red << C::HslSaturation << 255.0;
+        QTest::newRow("HSL S gray") << gray << C::HslSaturation << 0.0;
+        QTest::newRow("HSL S dark") << qRgb(100, 50, 50) << C::HslSaturation << 85.0;
+        QTest::newRow("HSL S light") << qRgb(200, 100, 100) << C::HslSaturation << 121.429;
+        QTest::newRow("HSL L red") << red << C::HslLightness << 127.5;
+        QTest::newRow("HSL L") << qRgb(10, 200, 30) << C::HslLightness << 105.0;
+
+        // Reference CIE LCh values of the sRGB colours (D65).
+        QTest::newRow("C red") << red << C::Chroma << 104.552;
+        QTest::newRow("h red") << red << C::LabHue << 39.999;
+        QTest::newRow("C green") << green << C::Chroma << 119.776;
+        QTest::newRow("h green") << green << C::LabHue << 136.016;
+        QTest::newRow("C blue") << blue << C::Chroma << 133.808;
+        QTest::newRow("h blue") << blue << C::LabHue << 306.285;
+        QTest::newRow("C white") << white << C::Chroma << 0.0;
+        QTest::newRow("h white") << white << C::LabHue << 0.0;
+        QTest::newRow("h gray") << gray << C::LabHue << 0.0;
+
+        // Reference CIE XYZ values of the sRGB colours (D65), x 100.
+        QTest::newRow("XYZ X white") << white << C::CieX << 95.047;
+        QTest::newRow("XYZ Y white") << white << C::CieY << 100.0;
+        QTest::newRow("XYZ Z white") << white << C::CieZ << 108.883;
+        QTest::newRow("XYZ X red") << red << C::CieX << 41.246;
+        QTest::newRow("XYZ Y red") << red << C::CieY << 21.267;
+        QTest::newRow("XYZ Z blue") << blue << C::CieZ << 95.030;
+        QTest::newRow("XYZ Y green") << green << C::CieY << 71.515;
+        QTest::newRow("XYZ X black") << black << C::CieX << 0.0;
     }
 
     void channelValues()
@@ -240,12 +268,22 @@ private slots:
     void colorSpaceValuesMatchChannels()
     {
         const QRgb color = qRgb(200, 80, 30);
-        for (auto space : {ImageOps::ColorSpace::RGB, ImageOps::ColorSpace::YUV,
-                           ImageOps::ColorSpace::Lab, ImageOps::ColorSpace::HSV}) {
+        using S = ImageOps::ColorSpace;
+        for (auto space : {S::RGB, S::YUV, S::Lab, S::LCh, S::HSV, S::HSL, S::XYZ}) {
             const auto values = ImageOps::colorSpaceValues(color, space);
             const auto channels = ImageOps::channels(space);
             for (int k = 0; k < 3; ++k)
                 QCOMPARE(values[k], ImageOps::channelValue(color, channels[k]));
+        }
+    }
+
+    // The a*, b* of grays are rounding errors: their LCh hue must not be noise.
+    void grayHasNoLabHue()
+    {
+        for (int level = 0; level < 256; ++level) {
+            const QRgb gray = qRgb(level, level, level);
+            QCOMPARE(ImageOps::channelValue(gray, ImageOps::Channel::LabHue), 0.0);
+            QVERIFY(ImageOps::channelValue(gray, ImageOps::Channel::Chroma) < 0.01);
         }
     }
 
