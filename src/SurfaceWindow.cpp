@@ -110,6 +110,11 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     labelFont.setStyleStrategy(QFont::PreferAntialias);
     m_graph->activeTheme()->setLabelFont(labelFont);
     m_graph->setMsaaSamples(4); // smooth the edges of the scene and of the labels
+    // A thin, light grid: Qt Graphs has no dotted lines.
+    QGraphsLine grid = m_graph->activeTheme()->grid();
+    grid.setMainColor(QColor(0xc0, 0xc0, 0xc0));
+    grid.setMainWidth(1.0);
+    m_graph->activeTheme()->setGrid(grid);
     // Rotate with the left button, pan with the right one, zoom with the wheel.
     m_graph->setDragButton(Qt::LeftButton);
     m_graph->setPanEnabled(true);
