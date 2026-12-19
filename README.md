@@ -1,4 +1,4 @@
-# NxV
+<h1 align="center"><img src="resources/start.png" alt="NxV"></h1>
 
 NxV is a 2D image viewer for people who develop image processing algorithms.
 It gives the tools needed to check their results:
@@ -19,21 +19,18 @@ nxv -z1.5 -w512 -h512 results/*.png
 
 ## Screenshots
 
+The 3D view, where the height is a channel of the image:
+
+![3D view of the image levels](docs/screenshots/3dview.png)
+
+The histogram window, with the colour table, gamma, saturation and
+thresholding:
+
+![Histogram window](docs/screenshots/histogram.png)
+
 The line profile of an image, along a segment drawn with the mouse:
 
 ![An image and its line profile](docs/screenshots/profile.png)
-
-The histogram window, with the colour table, gamma, saturation and
-thresholding, and the 3D view, where the height is a channel of the image:
-
-<p>
-  <img src="docs/screenshots/histogram.png" alt="Histogram window" height="480">
-  <img src="docs/screenshots/3dview.png" alt="3D view of the image levels" height="480">
-</p>
-
-Without a file, NxV opens on its start image:
-
-![NxV start window](docs/screenshots/startup.png)
 
 ## Building
 
@@ -60,20 +57,6 @@ CMake options:
 | `NXV_VERSION` | from git | Forces the version string |
 | `QWT_INCLUDE_DIR`, `QWT_LIBRARY` | found automatically | Location of Qwt |
 
-## Versions
-
-The version comes from git: releases are tags named `v<version>`, and each
-build runs `git describe`. Between releases it reads like
-`0.63-4-g1a2b3c4` (4 commits after v0.63), with `-dirty` when there are
-uncommitted changes. To release:
-
-```sh
-git tag -a v0.63 -m "NxV 0.63"
-git archive --prefix=nxv-0.63/ -o nxv-0.63.tar.gz v0.63
-```
-
-Archives made with `git archive` keep the version in the `VERSION` file.
-
 ## Packages
 
 The CI (`.github/workflows/build.yml`) builds and tests NxV at each push and
@@ -89,18 +72,13 @@ makes, as artifacts of the run:
   `NxV-<version>-x64-portable.zip`. They are built with MSYS2 (MinGW, and the
   Qt and Qwt packages of MSYS2).
 
-Pushing a `v<version>` tag also makes a draft GitHub release with these files:
-check it, then publish it from the Releases page.
-
 The scripts can be run by hand: `packaging/linux/build-qwt.sh` and
 `packaging/linux/make-appimage.sh` on Linux, `packaging/windows/deploy.sh` in
 an MSYS2 UCRT64 shell then Inno Setup on `packaging/windows/nxv.iss` on Windows.
 
 For Fedora and other RPM distributions, `packaging/rpm/make-rpm.sh [OUTPUT_DIR]`
 builds the source and binary RPMs from the git checkout (it needs `rpmbuild`
-and the build requirements of `packaging/rpm/nxv.spec.in`). Their version comes
-from `git describe`, like the AppImage's, so a release needs only a tag: no
-file has to be edited.
+and the build requirements of `packaging/rpm/nxv.spec.in`).
 
 ## Source layout
 
