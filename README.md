@@ -17,6 +17,24 @@ nxv [options] [files...]
 nxv -z1.5 -w512 -h512 results/*.png
 ```
 
+## Screenshots
+
+The line profile of an image, along a segment drawn with the mouse:
+
+![An image and its line profile](docs/screenshots/profile.png)
+
+The histogram window, with the colour table, gamma, saturation and
+thresholding, and the 3D view, where the height is a channel of the image:
+
+<p>
+  <img src="docs/screenshots/histogram.png" alt="Histogram window" height="480">
+  <img src="docs/screenshots/3dview.png" alt="3D view of the image levels" height="480">
+</p>
+
+Without a file, NxV opens on its start image:
+
+![NxV start window](docs/screenshots/startup.png)
+
 ## Building
 
 NxV needs a C++20 compiler, CMake 3.21+, Qt 6.5+ and [Qwt](https://qwt.sourceforge.io)
