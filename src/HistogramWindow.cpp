@@ -153,7 +153,9 @@ QWidget *HistogramWindow::createTransformGroup()
     m_gammaLabel = new QLabel(factorText(tr("Gamma"), 100));
     m_saturationDial = createDial(0, 400, 100);
     m_saturationDial->setObjectName(QStringLiteral("saturationDial"));
-    m_saturationLabel = new QLabel(factorText(tr("Saturation"), 100));
+    m_saturationLabel = new QLabel(factorText(tr("Sat."), 100)); // short: the dial is next to it
+    m_saturationLabel->setToolTip(tr("Saturation"));
+    m_saturationDial->setToolTip(tr("Saturation"));
 
     auto *group = new QGroupBox(tr("Color Transform"));
     auto *layout = new QGridLayout(group);
@@ -245,7 +247,7 @@ void HistogramWindow::onGammaChanged(int value)
 
 void HistogramWindow::onSaturationChanged(int value)
 {
-    m_saturationLabel->setText(factorText(tr("Saturation"), value));
+    m_saturationLabel->setText(factorText(tr("Sat."), value));
     applyAdjustments();
 }
 
@@ -398,5 +400,5 @@ void HistogramWindow::resetDials()
     m_gammaDial->setValue(100);
     m_saturationDial->setValue(100);
     m_gammaLabel->setText(factorText(tr("Gamma"), 100));
-    m_saturationLabel->setText(factorText(tr("Saturation"), 100));
+    m_saturationLabel->setText(factorText(tr("Sat."), 100));
 }
