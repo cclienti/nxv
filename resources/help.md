@@ -1,7 +1,7 @@
 ![NxV](:/images/start.png)
 
 **NxV @NXV_VERSION@** — Copyright © 2006-2026 Christophe Clienti.
-Free software under the GNU General Public License version 2 or later.
+Free software under the GNU General Public License version 3 or later.
 
 NxV is a 2D image viewer for people who develop image processing algorithms. It
 gives the tools needed to check their results:

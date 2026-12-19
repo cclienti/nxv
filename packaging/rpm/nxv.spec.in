@@ -3,7 +3,7 @@ Name:           nxv
 Version:        @VERSION@
 Release:        1%{?dist}
 Summary:        Image viewer for checking image processing results
-License:        GPL-2.0-or-later
+License:        GPL-3.0-or-later
 URL:            https://github.com/cclienti/nxv
 Source0:        %{name}-%{version}.tar.gz
 
