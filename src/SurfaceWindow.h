@@ -9,6 +9,7 @@ class ImageDocument;
 class Q3DSurfaceWidgetItem;
 class QCheckBox;
 class QComboBox;
+class QLabel;
 class QQuickWidget;
 class QSlider;
 class QSurface3DSeries;
@@ -41,5 +42,6 @@ private:
     QComboBox *m_channelBox;
     QCheckBox *m_meshCheckBox;
     QSlider *m_stepSlider;
+    QLabel *m_readout; // the selected point: (x, y): height
     QString m_exportPath;
 };

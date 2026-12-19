@@ -69,6 +69,7 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     , m_channelBox(new QComboBox)
     , m_meshCheckBox(new QCheckBox(tr("Mesh")))
     , m_stepSlider(new QSlider(Qt::Vertical))
+    , m_readout(new QLabel)
 {
     setWindowTitle(tr("NxV - 3D View"));
     resize(700, 560);
@@ -90,6 +91,7 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     controls->addWidget(m_channelBox);
     controls->addWidget(m_meshCheckBox);
     controls->addWidget(m_stepSlider, 1, Qt::AlignHCenter);
+    controls->addWidget(m_readout);
     auto *layout = new QHBoxLayout(this);
     layout->addWidget(m_quickWidget, 1);
     layout->addLayout(controls);
@@ -114,6 +116,10 @@ SurfaceWindow::SurfaceWindow(const ImageDocument *document, QWidget *parent)
     m_series->setBaseGradient(gradient);
     m_series->setColorStyle(QGraphsTheme::ColorStyle::RangeGradient);
     m_series->setItemLabelFormat(QStringLiteral("(@xLabel, @zLabel): @yLabel"));
+    // The readout of the selected point is hard to read over the surface: the
+    // panel shows it instead.
+    m_series->setItemLabelVisible(false);
+    connect(m_series, &QSurface3DSeries::itemLabelChanged, m_readout, &QLabel::setText);
     m_graph->addSeries(m_series);
     updateDrawMode();
     resetView();
